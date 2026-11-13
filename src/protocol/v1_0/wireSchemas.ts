@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ChecksSchema } from "./checks.js";
+import { AccessibilitySchema } from "./accessibility.js";
 
 type WireObject = Record<string, unknown>;
 type WireValue =
@@ -42,15 +43,7 @@ const ComponentSchema = z
     component: z.string().refine((name) => name !== "Surface"),
     "@catalogId": z.string().optional(),
     "@checks": ChecksSchema.optional(),
-    "@accessibility": z
-      .object({
-        label: z.unknown().optional(),
-        description: z.unknown().optional(),
-        live: z.enum(["off", "polite", "assertive"]).optional(),
-        hidden: z.unknown().optional(),
-      })
-      .strict()
-      .optional(),
+    "@accessibility": AccessibilitySchema.optional(),
     "@metadata": MetadataSchema.optional(),
   })
   .passthrough();

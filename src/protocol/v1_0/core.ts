@@ -1,4 +1,5 @@
 import { cloneJson } from "./json.js";
+import type { z } from "zod";
 import {
   A2UI_ENGINE_INTERNALS,
   type A2UIEngineInternals,
@@ -11,6 +12,7 @@ import type {
   A2UIRegisteredComponent,
 } from "../../engine/types.js";
 import type {
+  A2UIAccessibility,
   A2UIComponentAction,
   A2UIValidationState,
 } from "../../catalog/types.js";
@@ -58,10 +60,17 @@ import {
   type CheckRule,
   type CheckableComponent,
 } from "./checks.js";
+import {
+  AccessibilitySchema,
+  prepareAccessibility,
+  resolveAccessibility,
+  type AccessibilityExpressions,
+} from "./accessibility.js";
 
 interface SurfaceComponent extends A2UIRenderingComponent {
   readonly catalogId: string;
   readonly checks?: readonly CheckRule[];
+  readonly accessibility?: AccessibilityExpressions;
 }
 
 interface SurfaceSnapshot extends Omit<
@@ -399,16 +408,41 @@ export function createA2UIEngine(options: EngineOptions) {
       );
       if (catalog === undefined) return undefined;
 
+      const definition = Object.hasOwn(catalog.components, component.component)
+        ? catalog.components[component.component]
+        : undefined;
+      const legacyAccessibility =
+        Object.hasOwn(component, "accessibility") &&
+        definition !== undefined &&
+        !Object.hasOwn(
+          definition.schema.shape as z.ZodRawShape,
+          "accessibility",
+        );
+      const attributes = component["@accessibility"];
+      let accessibility: AccessibilityExpressions | undefined;
+      if (attributes !== undefined || legacyAccessibility) {
+        try {
+          accessibility = prepareAccessibility(
+            attributes ?? AccessibilitySchema.parse(component.accessibility),
+          );
+        } catch (cause) {
+          reportError({
+            code: "INVALID_COMPONENT_PROPS",
+            message: "A2UI component has invalid @accessibility",
+            severity: "error",
+            surfaceId,
+            catalogId: catalog.id,
+            componentId: component.id,
+            path: `/${operation}/components/${String(index)}/${attributes === undefined ? "accessibility" : "@accessibility"}`,
+            cause,
+          });
+          return undefined;
+        }
+      }
       const wireChecks = component["@checks"];
       let checks: readonly CheckRule[] | undefined;
       if (wireChecks !== undefined) {
         try {
-          const definition = Object.hasOwn(
-            catalog.components,
-            component.component,
-          )
-            ? catalog.components[component.component]
-            : undefined;
           if (definition !== undefined && definition.checkable !== true) {
             throw new TypeError("A2UI component does not support @checks");
           }
@@ -432,6 +466,7 @@ export function createA2UIEngine(options: EngineOptions) {
       delete fields["@catalogId"];
       delete fields["@checks"];
       delete fields["@accessibility"];
+      if (legacyAccessibility) delete fields.accessibility;
       delete fields["@metadata"];
       updates.push({
         component: fields,
@@ -439,6 +474,7 @@ export function createA2UIEngine(options: EngineOptions) {
         metadata: {
           catalogId: catalog.id,
           ...(checks === undefined ? {} : { checks }),
+          ...(accessibility === undefined ? {} : { accessibility }),
         },
       });
     }
@@ -531,6 +567,25 @@ export function createA2UIEngine(options: EngineOptions) {
     ): string | undefined => component?.catalogId,
     getBindingRules: (_catalogId, surface) =>
       createBindingRules(createInvoker(surface.catalogId, false)),
+    resolveAccessibility(
+      surface,
+      component,
+      scopePath,
+      collectionIndex,
+    ): A2UIAccessibility | undefined {
+      const attributes = (component as SurfaceComponent).accessibility;
+      if (attributes === undefined) return undefined;
+      const invoke = createInvoker(surface.catalogId, false);
+      return resolveAccessibility(attributes, (expression) =>
+        resolveExpression(
+          expression,
+          surface.dataModel,
+          scopePath,
+          collectionIndex,
+          invoke,
+        ),
+      );
+    },
     resolveValidation(
       surface,
       component,

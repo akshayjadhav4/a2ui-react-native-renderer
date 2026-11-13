@@ -9,6 +9,7 @@ import {
 } from "react";
 
 import type {
+  A2UIAccessibility,
   A2UIComponentAction,
   A2UIPresenter,
   A2UIPresenterProps,
@@ -56,6 +57,7 @@ interface ResolvedPresenter {
   readonly presenter: A2UIPresenter<Record<string, unknown>>;
   readonly props: Record<string, unknown>;
   readonly validation?: A2UIValidationState;
+  readonly accessibility?: A2UIAccessibility;
   readonly templateIndices?: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }
 
@@ -86,6 +88,7 @@ const PresenterHost = memo(
       Object.is(a.scope.value, b.scope.value) &&
       a.renderChild === b.renderChild &&
       a.dispatch === b.dispatch &&
+      equalPresenterValues(a.accessibility, b.accessibility) &&
       equalPresenterValues(a.validation, b.validation) &&
       equalPresenterValues(a.props, b.props)
     );
@@ -305,6 +308,9 @@ export function A2UIComponentNode({
         ...(resolution.value.validation === undefined
           ? {}
           : { validation: resolution.value.validation }),
+        ...(resolution.value.accessibility === undefined
+          ? {}
+          : { accessibility: resolution.value.accessibility }),
         scope: {
           path: scopePath,
           value: readDataPointer(surface.dataModel, scopePath),
@@ -444,6 +450,12 @@ function resolvePresenter(
             },
           },
     );
+    const accessibility = internals.resolveAccessibility?.(
+      surface,
+      component,
+      scopePath,
+      collectionIndex,
+    );
     const validation = internals.resolveValidation?.(
       surface,
       component,
@@ -458,6 +470,7 @@ function resolvePresenter(
         >,
         props,
         ...(validation === undefined ? {} : { validation }),
+        ...(accessibility === undefined ? {} : { accessibility }),
         ...(templateIndices?.size ? { templateIndices } : {}),
       },
     };

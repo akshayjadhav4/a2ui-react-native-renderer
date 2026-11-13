@@ -65,6 +65,13 @@ export interface A2UIValidationState {
   readonly results: readonly A2UICheckResult[];
 }
 
+export interface A2UIAccessibility {
+  readonly label?: string;
+  readonly description?: string;
+  readonly live: "off" | "polite" | "assertive";
+  readonly hidden: boolean;
+}
+
 export type A2UIReadonlyTheme<Value> = Value extends object
   ? { readonly [Key in keyof Value]: A2UIReadonlyTheme<Value[Key]> }
   : Value;
@@ -84,6 +91,7 @@ export interface A2UIPresenterProps<
   readonly renderChild: A2UIChildRenderer;
   readonly dispatch: (action: A2UIComponentAction) => void;
   readonly validation?: A2UIValidationState;
+  readonly accessibility?: A2UIAccessibility;
 }
 
 export type A2UIPresenter<

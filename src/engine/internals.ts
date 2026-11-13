@@ -1,5 +1,6 @@
 import type { A2UIPropBindingRules } from "../rendering/resolveProps.js";
 import type {
+  A2UIAccessibility,
   A2UIComponentAction,
   A2UIValidationState,
 } from "../catalog/types.js";
@@ -55,6 +56,12 @@ export interface A2UIEngineInternals {
     scopePath: string,
     collectionIndex?: number,
   ): A2UIValidationState | undefined;
+  resolveAccessibility?(
+    surface: A2UIRenderingSurface,
+    component: A2UIRenderingComponent,
+    scopePath: string,
+    collectionIndex?: number,
+  ): A2UIAccessibility | undefined;
   getCatalog(catalogId: string): A2UIRenderingCatalog | undefined;
   getSurfaceError(surfaceId: string): A2UIRendererError | undefined;
   reportError(error: A2UIRendererError): void;

@@ -184,6 +184,38 @@ Presenters are ordinary React components. They may use React Native, Expo UI, a
 design system, or application-specific native modules. Keep them deterministic
 during render and perform effects through native callbacks.
 
+### Accessibility in A2UI 1.0 presenters
+
+Use the resolved `accessibility` argument to apply `@accessibility` to the
+native control. Use the visible label or title as the fallback. For a button
+with a text child, React Native can infer the label from its rendered text
+children when the presenter leaves `accessibilityLabel` undefined.
+
+```tsx
+presenter: ({ props, accessibility, dispatch }) => (
+  <Pressable
+    accessibilityRole="button"
+    accessibilityLabel={accessibility?.label ?? props.title}
+    accessibilityHint={accessibility?.description}
+    accessibilityLiveRegion={
+      accessibility?.live === "off" ? "none" : accessibility?.live
+    }
+    aria-hidden={accessibility?.hidden}
+    onPress={() => dispatch(props.action)}
+  >
+    <Text>{props.title}</Text>
+  </Pressable>
+);
+```
+
+Apply `aria-hidden` to the native container when hiding an entire subtree from
+assistive technologies. Android uses `accessibilityLiveRegion` for announcements.
+On iOS, a presenter can announce changes to visible content in an effect using
+`AccessibilityInfo.announceForAccessibilityWithOptions`, with `queue: true`
+for polite updates. Skip announcements while the element or its container is hidden.
+[React Native accessibility props](https://reactnative.dev/docs/accessibility)
+· [AccessibilityInfo](https://reactnative.dev/docs/accessibilityinfo#announceforaccessibilitywithoptions)
+
 ### Reactive Updates
 
 - The renderer automatically preserves healthy presenters when their component,

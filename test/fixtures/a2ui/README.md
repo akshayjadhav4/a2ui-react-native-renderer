@@ -53,3 +53,7 @@ The catalog composition integration test adapts `test_v10_topology_template_chil
 from the [pinned validator suite](https://github.com/a2ui-project/a2ui/blob/58379ad4c7b23289992acea44e99126374e41063/conformance/core/validator_v1_0.yaml).
 It streams the template target separately and applies the placement rules from the
 [protocol specification](https://github.com/a2ui-project/a2ui/blob/58379ad4c7b23289992acea44e99126374e41063/specification/v1_0/docs/a2ui_protocol.md#composition-validation-rules).
+
+The accessibility integration tests adapt the dynamic label and hidden binding
+case and the legacy bare accessibility case from the
+[pinned accessibility suite](https://github.com/a2ui-project/a2ui/blob/58379ad4c7b23289992acea44e99126374e41063/conformance/core/accessibility.yaml).
