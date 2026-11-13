@@ -7,6 +7,8 @@ export interface A2UIStructuralChild {
   readonly basePath: string;
 }
 
+export class A2UIArrayLengthLimitError extends RangeError {}
+
 export function resolveBindingPath(scopePath: string, path: string): string {
   if (path.startsWith("/")) {
     return normalizePointer(path);
@@ -43,13 +45,14 @@ export function updateDataPointer(
   data: unknown,
   path: string,
   value: unknown,
+  maxArrayLength?: number,
 ): unknown {
   const tokens = parsePointer(path);
   if (tokens.length === 0) {
     return value;
   }
 
-  return updateContainer(data, tokens, value, path);
+  return updateContainer(data, tokens, value, path, maxArrayLength);
 }
 
 export function resolveStructuralChildren(
@@ -87,6 +90,7 @@ function updateContainer(
   tokens: readonly string[],
   value: unknown,
   originalPath: string,
+  maxArrayLength: number | undefined,
 ): unknown {
   const [token, ...remaining] = tokens;
   if (token === undefined) {
@@ -102,11 +106,23 @@ function updateContainer(
   const nextValue =
     remaining.length === 0
       ? value
-      : updateContainer(currentValue, remaining, value, originalPath);
+      : updateContainer(
+          currentValue,
+          remaining,
+          value,
+          originalPath,
+          maxArrayLength,
+        );
 
   if (Array.isArray(container)) {
+    const index = parseArrayIndex(token, originalPath);
+    if (maxArrayLength !== undefined && index >= maxArrayLength) {
+      throw new A2UIArrayLengthLimitError(
+        "A2UI array index exceeds the data model budget",
+      );
+    }
     const result = [...container];
-    result[parseArrayIndex(token, originalPath)] = nextValue;
+    result[index] = nextValue;
     return Object.freeze(result);
   }
 

@@ -10,6 +10,11 @@ import {
   resolveA2UIResourceLimits,
 } from "../../validation/limits.js";
 import { validateComponentUpdate } from "../../validation/validateGraph.js";
+import {
+  A2UIArrayLengthLimitError,
+  readDataPointer,
+  updateDataPointer,
+} from "../v0_9/bindings.js";
 import { A2UIV1SurfaceMessageSchema } from "./wireSchemas.js";
 
 type EngineOptions = Pick<A2UIEngineOptions, "catalogs" | "limits" | "onError">;
@@ -138,6 +143,98 @@ export function createA2UIV1Engine(options: EngineOptions) {
       }),
     );
     usedSurfaceIds.add(surfaceId);
+    surfaceErrors.delete(surfaceId);
+    notify(surfaceId);
+  }
+
+  function updateDataModel(
+    surfaceId: string,
+    path: string,
+    value: unknown,
+  ): void {
+    const current = surfaces.get(surfaceId);
+    if (current === undefined) {
+      reject("INVALID_MESSAGE", "A2UI surface does not exist", surfaceId);
+      return;
+    }
+
+    const reportUpdateError = (
+      code: A2UIRendererError["code"],
+      message: string,
+      field: "path" | "value",
+      cause?: unknown,
+    ): void => {
+      reportError({
+        code,
+        message,
+        severity: "error",
+        surfaceId,
+        path: `/updateDataModel/${field}`,
+        ...(cause === undefined ? {} : { cause }),
+      });
+    };
+
+    let acceptedValue: unknown;
+    try {
+      acceptedValue = cloneJson(value);
+    } catch (cause) {
+      reportUpdateError(
+        "INVALID_MESSAGE",
+        "A2UI data update must contain JSON values",
+        "value",
+        cause,
+      );
+      return;
+    }
+
+    const oversized = (): void => {
+      reportUpdateError(
+        "RESOURCE_LIMIT_EXCEEDED",
+        "A2UI data model exceeds the byte limit",
+        "value",
+      );
+    };
+    let dataModel: unknown;
+    try {
+      const clearsRoot = value === null && (path === "/" || path === "");
+      if (
+        value === null &&
+        !clearsRoot &&
+        readDataPointer(current.dataModel, path) === undefined
+      )
+        return;
+      // Each serialized array entry requires at least one byte, plus separators.
+      const maxArrayLength = Math.floor((limits.maxDataModelBytes - 1) / 2);
+      dataModel = updateDataPointer(
+        current.dataModel,
+        path,
+        clearsRoot
+          ? Object.freeze({})
+          : value === null
+            ? undefined
+            : acceptedValue,
+        maxArrayLength,
+      );
+    } catch (cause) {
+      if (cause instanceof A2UIArrayLengthLimitError) oversized();
+      else
+        reportUpdateError(
+          "BINDING_ERROR",
+          "Invalid A2UI data model pointer",
+          "path",
+          cause,
+        );
+      return;
+    }
+
+    if (measureSerializedBytes(dataModel) > limits.maxDataModelBytes) {
+      oversized();
+      return;
+    }
+    surfaces.set(
+      surfaceId,
+      Object.freeze({ ...current, dataModel, revision: current.revision + 1 }),
+    );
     surfaceErrors.delete(surfaceId);
     notify(surfaceId);
   }
@@ -282,11 +379,8 @@ export function createA2UIV1Engine(options: EngineOptions) {
         return;
       }
       if ("updateDataModel" in message) {
-        reject(
-          "INVALID_MESSAGE",
-          "A2UI 1.0 data model updates are not enabled",
-          message.updateDataModel.surfaceId,
-        );
+        const { surfaceId, path = "/", value } = message.updateDataModel;
+        updateDataModel(surfaceId, path, value);
         return;
       }
       if ("deleteSurface" in message) {
