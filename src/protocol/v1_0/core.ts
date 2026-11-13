@@ -1,5 +1,4 @@
 import { cloneJson } from "./json.js";
-import type { z } from "zod";
 import {
   A2UI_ENGINE_INTERNALS,
   type A2UIEngineInternals,
@@ -7,10 +6,7 @@ import {
   type A2UIRenderingComponent,
   type A2UIRenderingSurface,
 } from "../../engine/internals.js";
-import type {
-  A2UIEngineOptions,
-  A2UIRegisteredComponent,
-} from "../../engine/types.js";
+import type { A2UIEngineOptions } from "../../engine/types.js";
 import type {
   A2UIAccessibility,
   A2UIComponentAction,
@@ -22,7 +18,6 @@ import {
   measureSerializedBytes,
   resolveA2UIResourceLimits,
 } from "../../validation/limits.js";
-import { validateGraphUpdate } from "../../validation/validateGraph.js";
 import {
   A2UIArrayLengthLimitError,
   readDataPointer,
@@ -32,50 +27,26 @@ import {
   createBindingRules,
   readBindingPath,
   resolveExpression,
-  validateDynamicValue,
 } from "./bindings.js";
-import {
-  executeFunction,
-  InvalidFunctionCallError,
-  prepareFunction,
-  prepareFunctionResult,
-  validateFunctionDefinition,
-  type FunctionCall,
-  type FunctionContext,
-  type FunctionDefinition,
-  type InvokeFunction,
-} from "./functions.js";
+import { createRendererFunctions } from "./rendererFunctions.js";
 import { isA2UIFunctionInvocationError } from "../../errors/functionInvocation.js";
-import {
-  resolveAction,
-  validateAction,
-  type Action,
-  type ActionMessage,
-} from "./actions.js";
+import { resolveAction, type Action, type ActionMessage } from "./actions.js";
 import {
   AgentMessageSchema,
   FunctionCallIdMessageSchema,
-  type CallRendererFunction,
   type FunctionEnvelopeErrorMessage,
   type RendererFunctionResponseMessage,
-  type SurfaceMessageSchema,
 } from "./wireSchemas.js";
+import type { PlacementError } from "./validatePlacement.js";
+import { resolveChecks } from "./checks.js";
+import { resolveAccessibility } from "./accessibility.js";
 import {
-  validatePlacement,
-  type ComponentPlacement,
-  type PlacementError,
-} from "./validatePlacement.js";
-import {
-  resolveChecks,
-  type CheckRule,
-  type CheckableComponent,
-} from "./checks.js";
-import {
-  AccessibilitySchema,
-  prepareAccessibility,
-  resolveAccessibility,
-  type AccessibilityExpressions,
-} from "./accessibility.js";
+  createSurfaceGraphValidator,
+  type RegisteredCatalog,
+  type SurfaceComponent,
+  type SurfaceCreation,
+  type SurfaceSnapshot,
+} from "./surfaceGraph.js";
 import {
   prepareRendererCapabilities,
   prepareRendererDataModel,
@@ -83,33 +54,6 @@ import {
   type RendererCapabilitiesOptions,
   type RendererDataModel,
 } from "./rendererMetadata.js";
-
-interface SurfaceComponent extends A2UIRenderingComponent {
-  readonly catalogId: string;
-  readonly checks?: readonly CheckRule[];
-  readonly accessibility?: AccessibilityExpressions;
-  readonly metadata?: A2UIExtensionMetadata;
-}
-
-interface SurfaceSnapshot extends Omit<
-  A2UIRenderingSurface,
-  "theme" | "components"
-> {
-  readonly version: "1.0";
-  readonly metadata?: A2UIExtensionMetadata;
-  readonly components: Readonly<Record<string, SurfaceComponent>>;
-}
-
-interface RegisteredCatalog extends A2UIRenderingCatalog {
-  readonly protocolVersion?: string;
-  readonly functions?: readonly FunctionDefinition[];
-  readonly components: Readonly<
-    Record<
-      string,
-      A2UIRegisteredComponent & ComponentPlacement & CheckableComponent
-    >
-  >;
-}
 
 type RendererMessage =
   | ActionMessage
@@ -129,10 +73,6 @@ type EngineOptions = Pick<A2UIEngineOptions, "limits" | "onError"> & {
     message: RendererMessage,
   ) => void | Promise<void>;
 };
-type Creation = Extract<
-  ReturnType<typeof SurfaceMessageSchema.parse>,
-  { createSurface: unknown }
->["createSurface"];
 
 export function createA2UIEngine(options: EngineOptions) {
   const limits = resolveA2UIResourceLimits(options.limits);
@@ -144,33 +84,8 @@ export function createA2UIEngine(options: EngineOptions) {
       "A2UI engine requires at least one catalog and unique catalog IDs",
     );
   }
-  const functionsByCatalog = new Map<
-    string,
-    ReadonlyMap<string, FunctionDefinition>
-  >();
-  for (const catalog of catalogs.values()) {
-    if (
-      catalog.protocolVersion !== undefined &&
-      catalog.protocolVersion !== "1.0"
-    )
-      continue;
-    const definitions = new Map<string, FunctionDefinition>();
-    for (const definition of catalog.functions ?? []) {
-      validateFunctionDefinition(definition);
-      if (definitions.has(definition.name)) {
-        throw new TypeError(
-          `A2UI catalog "${catalog.id}" contains duplicate function "${definition.name}"`,
-        );
-      }
-      definitions.set(definition.name, Object.freeze({ ...definition }));
-    }
-    functionsByCatalog.set(catalog.id, definitions);
-  }
-  const supportedCatalogIds = Object.freeze([...functionsByCatalog.keys()]);
-
   const surfaces = new Map<string, SurfaceSnapshot>();
   const usedSurfaceIds = new Set<string>();
-  const receivedFunctionCallIds = new Set<string>();
   const surfaceErrors = new Map<string, A2UIRendererError>();
   const listeners = new Map<string, Set<() => void>>();
   let errors: readonly A2UIRendererError[] = Object.freeze([]);
@@ -209,7 +124,30 @@ export function createA2UIEngine(options: EngineOptions) {
     });
   }
 
-  function createSurface(creation: Creation): void {
+  const rendererFunctions = createRendererFunctions(catalogs.values(), {
+    getSurface: (surfaceId) => surfaces.get(surfaceId),
+    isDisposed: () => disposed,
+    reportFailure: (message, cause) => {
+      reject("FUNCTION_ERROR", message, undefined, cause);
+    },
+    deliverMessage,
+  });
+  const { createInvoker, answerRendererFunction, supportedCatalogIds } =
+    rendererFunctions;
+
+  const { resolveCatalog, validateGraph } = createSurfaceGraphValidator(
+    catalogs,
+    limits,
+    reportError,
+    ({ code, surfaceId, path, message }) => {
+      void deliverMessage(surfaceId, {
+        version: "1.0",
+        error: { code, surfaceId, path, message },
+      });
+    },
+  );
+
+  function createSurface(creation: SurfaceCreation): void {
     const {
       surfaceId,
       catalogId,
@@ -372,298 +310,6 @@ export function createA2UIEngine(options: EngineOptions) {
     );
     surfaceErrors.delete(surfaceId);
     notify(surfaceId);
-  }
-
-  function resolveCatalog(
-    catalogId: string | undefined,
-    surfaceId: string,
-    path: string,
-    componentId?: string,
-  ): RegisteredCatalog | undefined {
-    const catalog =
-      catalogId === undefined ? undefined : catalogs.get(catalogId);
-    const context = {
-      severity: "error" as const,
-      surfaceId,
-      path,
-      ...(catalogId === undefined ? {} : { catalogId }),
-      ...(componentId === undefined ? {} : { componentId }),
-    };
-    if (catalog === undefined) {
-      reportError({
-        ...context,
-        code: "UNKNOWN_CATALOG",
-        message:
-          catalogId === undefined
-            ? "A2UI component has no catalog ID or surface default"
-            : "A2UI catalog is not registered",
-      });
-      return undefined;
-    }
-    if (
-      catalog.protocolVersion !== undefined &&
-      catalog.protocolVersion !== "1.0"
-    ) {
-      reportError({
-        ...context,
-        code: "UNSUPPORTED_VERSION",
-        message: "A2UI catalog does not support protocol 1.0",
-      });
-      return undefined;
-    }
-    return catalog;
-  }
-
-  function validateGraph(
-    surfaceId: string,
-    catalogId: string | undefined,
-    current: SurfaceSnapshot["components"],
-    components: NonNullable<Creation["components"]>,
-    operation: "createSurface" | "updateComponents",
-  ):
-    | Pick<SurfaceSnapshot, "rootId" | "components" | "pendingComponentIds">
-    | undefined {
-    const updates = [];
-    for (const [index, component] of components.entries()) {
-      const catalog = resolveCatalog(
-        component["@catalogId"] ?? catalogId,
-        surfaceId,
-        `/${operation}/components/${String(index)}/@catalogId`,
-        component.id,
-      );
-      if (catalog === undefined) return undefined;
-
-      const definition = Object.hasOwn(catalog.components, component.component)
-        ? catalog.components[component.component]
-        : undefined;
-      const legacyAccessibility =
-        Object.hasOwn(component, "accessibility") &&
-        definition !== undefined &&
-        !Object.hasOwn(
-          definition.schema.shape as z.ZodRawShape,
-          "accessibility",
-        );
-      const attributes = component["@accessibility"];
-      let accessibility: AccessibilityExpressions | undefined;
-      if (attributes !== undefined || legacyAccessibility) {
-        try {
-          accessibility = prepareAccessibility(
-            attributes ?? AccessibilitySchema.parse(component.accessibility),
-          );
-        } catch (cause) {
-          reportError({
-            code: "INVALID_COMPONENT_PROPS",
-            message: "A2UI component has invalid @accessibility",
-            severity: "error",
-            surfaceId,
-            catalogId: catalog.id,
-            componentId: component.id,
-            path: `/${operation}/components/${String(index)}/${attributes === undefined ? "accessibility" : "@accessibility"}`,
-            cause,
-          });
-          return undefined;
-        }
-      }
-      const wireChecks = component["@checks"];
-      let checks: readonly CheckRule[] | undefined;
-      if (wireChecks !== undefined) {
-        try {
-          if (definition !== undefined && definition.checkable !== true) {
-            throw new TypeError("A2UI component does not support @checks");
-          }
-          for (const check of wireChecks) validateDynamicValue(check.condition);
-          checks = cloneJson(wireChecks, true) as readonly CheckRule[];
-        } catch (cause) {
-          reportError({
-            code: "INVALID_COMPONENT_PROPS",
-            message: "A2UI component has invalid @checks",
-            severity: "error",
-            surfaceId,
-            catalogId: catalog.id,
-            componentId: component.id,
-            path: `/${operation}/components/${String(index)}/@checks`,
-            cause,
-          });
-          return undefined;
-        }
-      }
-      const fields = { ...component };
-      delete fields["@catalogId"];
-      delete fields["@checks"];
-      delete fields["@accessibility"];
-      if (legacyAccessibility) delete fields.accessibility;
-      const metadata = fields["@metadata"];
-      delete fields["@metadata"];
-      updates.push({
-        component: fields,
-        catalog,
-        metadata: {
-          catalogId: catalog.id,
-          ...(checks === undefined ? {} : { checks }),
-          ...(accessibility === undefined ? {} : { accessibility }),
-          ...(metadata === undefined ? {} : { metadata }),
-        },
-      });
-    }
-    const validation = validateGraphUpdate({
-      surfaceId,
-      ...(catalogId === undefined ? {} : { catalogId }),
-      getCatalog: (component) => catalogs.get(component.catalogId),
-      current,
-      updates,
-      limits,
-      validateExpressions(
-        value: unknown,
-        kind: "DYNAMIC" | "ACTION" | "CHECKABLE",
-      ): void {
-        if (kind === "DYNAMIC") validateDynamicValue(value);
-        if (kind === "ACTION") validateAction(value);
-      },
-    });
-    if (!validation.success) {
-      const { error } = validation;
-      const path = error.path?.replace(
-        /^\/updateComponents\//,
-        `/${operation}/`,
-      );
-      reportError({ ...error, ...(path === undefined ? {} : { path }) });
-      return undefined;
-    }
-
-    const placementError = validatePlacement(
-      surfaceId,
-      validation.components,
-      validation.edges,
-      (component) => {
-        const definitions = catalogs.get(component.catalogId)?.components;
-        return definitions !== undefined &&
-          Object.hasOwn(definitions, component.type)
-          ? definitions[component.type]
-          : undefined;
-      },
-    );
-    if (placementError !== undefined) {
-      reportError(placementError);
-      const { code, path, message } = placementError;
-      void deliverMessage(surfaceId, {
-        version: "1.0",
-        error: { code, surfaceId, path, message },
-      });
-      return undefined;
-    }
-
-    return {
-      rootId: Object.hasOwn(validation.components, "root") ? "root" : null,
-      components: validation.components,
-      pendingComponentIds: validation.pendingComponentIds,
-    };
-  }
-
-  function getFunctionDefinition(
-    call: FunctionCall,
-    defaultCatalogId: string | undefined,
-  ): FunctionDefinition {
-    const name = call["@call"];
-    const catalogId = call.catalogId ?? defaultCatalogId;
-    const definition =
-      catalogId === undefined
-        ? undefined
-        : functionsByCatalog.get(catalogId)?.get(name);
-    if (definition === undefined) {
-      throw new InvalidFunctionCallError(
-        name,
-        "A2UI function is not registered in the resolved catalog",
-      );
-    }
-    return definition;
-  }
-
-  function createInvoker(
-    defaultCatalogId: string | undefined,
-    context: FunctionContext,
-  ): InvokeFunction {
-    return (call, resolveArgument) =>
-      executeFunction(
-        getFunctionDefinition(call, defaultCatalogId),
-        call,
-        resolveArgument,
-        context,
-      );
-  }
-
-  async function answerRendererFunction({
-    functionCallId,
-    surfaceId,
-    callFunction,
-  }: CallRendererFunction): Promise<void> {
-    if (receivedFunctionCallIds.has(functionCallId)) return;
-    receivedFunctionCallIds.add(functionCallId);
-
-    const surface =
-      surfaceId === undefined ? undefined : surfaces.get(surfaceId);
-    let failure: { cause: unknown } | undefined;
-    let response: RendererFunctionResponseMessage["rendererFunctionResponse"];
-    try {
-      if (surfaceId !== undefined && surface === undefined) {
-        throw new InvalidFunctionCallError(
-          callFunction["@call"],
-          "A2UI function surface does not exist",
-        );
-      }
-      const definition = getFunctionDefinition(callFunction, undefined);
-      const dataModel = surface === undefined ? {} : surface.dataModel;
-      const invoke = createInvoker(callFunction.catalogId, "agent");
-      const execute = prepareFunction(
-        definition,
-        callFunction,
-        (argument) =>
-          resolveExpression(
-            cloneJson(argument),
-            dataModel,
-            "/",
-            undefined,
-            invoke,
-          ),
-        "agent",
-      );
-      const result = await execute();
-      const value = prepareFunctionResult(result, definition.returnType);
-      response = { functionCallId, value: value === undefined ? null : value };
-    } catch (cause) {
-      failure = { cause };
-      const invalid = cause instanceof InvalidFunctionCallError;
-      response = {
-        functionCallId,
-        error: invalid
-          ? {
-              code: "INVALID_FUNCTION_CALL",
-              message: "A2UI function call was rejected",
-            }
-          : {
-              code: "EXECUTION_ERROR",
-              message: "A2UI function execution failed",
-            },
-      };
-    }
-    if (
-      disposed ||
-      (surfaceId !== undefined &&
-        surface !== undefined &&
-        !surfaces.has(surfaceId))
-    )
-      return;
-    if ("error" in response) {
-      reject(
-        "FUNCTION_ERROR",
-        response.error.message,
-        undefined,
-        failure?.cause,
-      );
-    }
-    await deliverMessage(surfaceId, {
-      version: "1.0",
-      rendererFunctionResponse: response,
-    });
   }
 
   const internals: A2UIEngineInternals = {
@@ -889,7 +535,7 @@ export function createA2UIEngine(options: EngineOptions) {
       disposed = true;
       surfaces.clear();
       usedSurfaceIds.clear();
-      receivedFunctionCallIds.clear();
+      rendererFunctions.dispose();
       surfaceErrors.clear();
       listeners.clear();
     },
