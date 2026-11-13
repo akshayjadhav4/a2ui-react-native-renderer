@@ -15,7 +15,7 @@ import {
   measureSerializedBytes,
   resolveA2UIResourceLimits,
 } from "../../validation/limits.js";
-import { validateComponentUpdate } from "../../validation/validateGraph.js";
+import { validateGraphUpdate } from "../../validation/validateGraph.js";
 import {
   A2UIArrayLengthLimitError,
   readDataPointer,
@@ -45,10 +45,12 @@ interface SurfaceSnapshot extends Omit<
   >;
 }
 
-type EngineOptions = Pick<
-  A2UIEngineOptions,
-  "catalogs" | "limits" | "onError"
-> & {
+interface RegisteredCatalog extends A2UIRegisteredCatalog {
+  readonly protocolVersion?: string;
+}
+
+type EngineOptions = Pick<A2UIEngineOptions, "limits" | "onError"> & {
+  readonly catalogs: readonly RegisteredCatalog[];
   readonly onRendererMessage?: (message: ActionMessage) => void | Promise<void>;
 };
 type Creation = Extract<
@@ -124,12 +126,11 @@ export function createA2UIEngine(options: EngineOptions) {
       return;
     }
 
-    if (catalogId !== undefined && !catalogs.has(catalogId)) {
-      reject(
-        "UNKNOWN_CATALOG",
-        "A2UI surface catalog is not registered",
-        surfaceId,
-      );
+    if (
+      catalogId !== undefined &&
+      resolveCatalog(catalogId, surfaceId, "/createSurface/catalogId") ===
+        undefined
+    ) {
       return;
     }
 
@@ -271,6 +272,46 @@ export function createA2UIEngine(options: EngineOptions) {
     notify(surfaceId);
   }
 
+  function resolveCatalog(
+    catalogId: string | undefined,
+    surfaceId: string,
+    path: string,
+    componentId?: string,
+  ): RegisteredCatalog | undefined {
+    const catalog =
+      catalogId === undefined ? undefined : catalogs.get(catalogId);
+    const context = {
+      severity: "error" as const,
+      surfaceId,
+      path,
+      ...(catalogId === undefined ? {} : { catalogId }),
+      ...(componentId === undefined ? {} : { componentId }),
+    };
+    if (catalog === undefined) {
+      reportError({
+        ...context,
+        code: "UNKNOWN_CATALOG",
+        message:
+          catalogId === undefined
+            ? "A2UI component has no catalog ID or surface default"
+            : "A2UI catalog is not registered",
+      });
+      return undefined;
+    }
+    if (
+      catalog.protocolVersion !== undefined &&
+      catalog.protocolVersion !== "1.0"
+    ) {
+      reportError({
+        ...context,
+        code: "UNSUPPORTED_VERSION",
+        message: "A2UI catalog does not support protocol 1.0",
+      });
+      return undefined;
+    }
+    return catalog;
+  }
+
   function validateGraph(
     surfaceId: string,
     catalogId: string | undefined,
@@ -280,52 +321,30 @@ export function createA2UIEngine(options: EngineOptions) {
   ):
     | Pick<SurfaceSnapshot, "rootId" | "components" | "pendingComponentIds">
     | undefined {
-    if (components.length === 0) {
-      return {
-        rootId: null,
-        components: Object.freeze({}),
-        pendingComponentIds: Object.freeze(["root"]),
-      };
-    }
-
-    const existingCatalogId = Object.values(current)[0]?.catalogId;
-    const graphCatalogId =
-      existingCatalogId ?? components[0]?.["@catalogId"] ?? catalogId;
-    const graphCatalog =
-      graphCatalogId === undefined ? undefined : catalogs.get(graphCatalogId);
-    const catalogIds = components.map(
-      (component) => component["@catalogId"] ?? catalogId,
-    );
-    if (
-      graphCatalog === undefined ||
-      catalogIds.some((id) => id === undefined || !catalogs.has(id))
-    ) {
-      reject(
-        "UNKNOWN_CATALOG",
-        "A2UI component has no registered catalog",
+    const updates = [];
+    for (const [index, component] of components.entries()) {
+      const catalog = resolveCatalog(
+        component["@catalogId"] ?? catalogId,
         surfaceId,
+        `/${operation}/components/${String(index)}/@catalogId`,
+        component.id,
       );
-      return undefined;
-    }
-    if (catalogIds.some((id) => id !== graphCatalogId)) {
-      reject(
-        "INVALID_MESSAGE",
-        "This renderer does not yet support mixed catalogs",
-        surfaceId,
-      );
-      return undefined;
-    }
+      if (catalog === undefined) return undefined;
 
-    const updates = components.map((component) => {
-      const props = { ...component };
-      delete props["@catalogId"];
-      delete props["@accessibility"];
-      delete props["@metadata"];
-      return props;
-    });
-    const validation = validateComponentUpdate({
+      const fields = { ...component };
+      delete fields["@catalogId"];
+      delete fields["@accessibility"];
+      delete fields["@metadata"];
+      updates.push({
+        component: fields,
+        catalog,
+        metadata: { catalogId: catalog.id },
+      });
+    }
+    const validation = validateGraphUpdate({
       surfaceId,
-      catalog: graphCatalog,
+      ...(catalogId === undefined ? {} : { catalogId }),
+      getCatalog: (component) => catalogs.get(component.catalogId),
       current,
       updates,
       limits,
@@ -347,22 +366,9 @@ export function createA2UIEngine(options: EngineOptions) {
       return undefined;
     }
 
-    const graph = Object.freeze(
-      Object.fromEntries(
-        Object.entries(validation.components).map(([id, component]) => {
-          const previous = Object.hasOwn(current, id) ? current[id] : undefined;
-          return [
-            id,
-            previous === component
-              ? previous
-              : Object.freeze({ ...component, catalogId: graphCatalog.id }),
-          ];
-        }),
-      ),
-    );
     return {
-      rootId: Object.hasOwn(graph, "root") ? "root" : null,
-      components: graph,
+      rootId: Object.hasOwn(validation.components, "root") ? "root" : null,
+      components: validation.components,
       pendingComponentIds: validation.pendingComponentIds,
     };
   }
