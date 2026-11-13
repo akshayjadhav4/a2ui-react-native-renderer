@@ -54,12 +54,18 @@ export function validateComponentUpdate({
   updates,
   ...input
 }: ValidateComponentUpdateInput): ValidateComponentUpdateResult {
-  return validateGraphUpdate({
+  const result = validateGraphUpdate({
     ...input,
     catalogId: catalog.id,
     getCatalog: () => catalog,
     updates: updates.map((component) => ({ component, catalog, metadata: {} })),
   });
+  if (!result.success) return result;
+  return {
+    success: true,
+    components: result.components,
+    pendingComponentIds: result.pendingComponentIds,
+  };
 }
 
 interface CatalogComponentUpdate<Metadata extends object> {
@@ -86,9 +92,7 @@ export function validateGraphUpdate<Metadata extends object>({
   updates,
   limits,
   validateExpressions = validateDynamicPayload,
-}: CatalogGraphUpdateInput<Metadata>): ValidateComponentUpdateResult<
-  ValidatedComponent & Metadata
-> {
+}: CatalogGraphUpdateInput<Metadata>) {
   const candidate: Record<string, ValidatedComponent & Metadata> = {
     ...current,
   };
@@ -293,8 +297,9 @@ export function validateGraphUpdate<Metadata extends object>({
   }
 
   return {
-    success: true,
+    success: true as const,
     components: freezeRecord(candidate),
+    edges,
     pendingComponentIds: collectPendingFromRoot(edges),
   };
 }

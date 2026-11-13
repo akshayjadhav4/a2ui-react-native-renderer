@@ -48,3 +48,8 @@ The wire-contract test supplies an app-owned catalog at the schema's local
 | `v1_0/agent_capabilities.json`    | `6a4282dfb26af95a73d960572a31b91c5d5c89d1f9e54cbb8d24c599afcbc3a2` |
 | `v1_0/renderer_capabilities.json` | `3ebd2889764d892df16d034643ecd9e3a3fc02f298fa05577b95d9e287e703de` |
 | `v1_0/renderer_data_model.json`   | `16f7d6a9aa31fed6fd3a1deb924db14a759ff6514bfe386a0dca8c48389cdbc8` |
+
+The catalog composition integration test adapts `test_v10_topology_template_child_reachable`
+from the [pinned validator suite](https://github.com/a2ui-project/a2ui/blob/58379ad4c7b23289992acea44e99126374e41063/conformance/core/validator_v1_0.yaml).
+It streams the template target separately and applies the placement rules from the
+[protocol specification](https://github.com/a2ui-project/a2ui/blob/58379ad4c7b23289992acea44e99126374e41063/specification/v1_0/docs/a2ui_protocol.md#composition-validation-rules).

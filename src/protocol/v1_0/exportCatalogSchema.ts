@@ -5,6 +5,7 @@ import {
   type A2UIJsonSchema,
   type CatalogSchemaRules,
 } from "../../catalog/convertCatalogSchema.js";
+import type { ComponentPlacement } from "./validatePlacement.js";
 
 const RETURN_TYPES = [
   "string",
@@ -23,12 +24,10 @@ const ALLOWED_CALLERS = [
 ] as const;
 const IDENTIFIER = /^[\p{XID_Start}_][\p{XID_Continue}]*$/u;
 
-interface ComponentDefinition {
+interface ComponentDefinition extends ComponentPlacement {
   readonly schema: z.AnyZodObject;
   readonly presenter?: (...args: never[]) => unknown;
   readonly description?: string;
-  readonly allowedParents?: readonly string[];
-  readonly allowedChildren?: readonly string[];
 }
 
 interface FunctionDefinition {

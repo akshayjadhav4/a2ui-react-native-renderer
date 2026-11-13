@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
+import Ajv2020 from "ajv/dist/2020.js";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { z } from "zod";
 
-import { A2UIComponentIdSchema } from "../../lib/module/index.js";
+import {
+  A2UIChildListSchema,
+  A2UIComponentIdSchema,
+} from "../../lib/module/index.js";
 import { createA2UIEngine } from "../../lib/module/protocol/v1_0/core.js";
 import { A2UISurfaceContent } from "../../lib/module/react/A2UISurface.js";
 
@@ -169,5 +174,136 @@ test("a mixed graph validates one global set of component IDs and references", (
   assert.deepEqual(engine.getSurface("main").pendingComponentIds, [
     "grandchild",
   ]);
+  engine.dispose();
+});
+
+const constrainedLayout = {
+  ...layout,
+  components: {
+    Menu: {
+      schema: z.object({ children: A2UIChildListSchema }).strict(),
+      presenter: () => null,
+      allowedParents: ["Surface"],
+      allowedChildren: ["MenuItem"],
+    },
+  },
+};
+const constrainedContent = {
+  ...content,
+  components: {
+    MenuItem: {
+      schema: z.object({}).strict(),
+      presenter: () => null,
+      allowedParents: ["Menu"],
+    },
+    Divider: { schema: z.object({}).strict(), presenter: () => null },
+    RootOnly: {
+      schema: z.object({}).strict(),
+      presenter: () => null,
+      allowedParents: ["Surface"],
+    },
+  },
+};
+const menu = { id: "root", component: "Menu", children: ["item"] };
+const menuItem = {
+  id: "item",
+  component: "MenuItem",
+  "@catalogId": content.id,
+};
+
+test("validates the root against the implicit Surface and emits a schema-valid error", () => {
+  const outbound = [];
+  const engine = createA2UIEngine({
+    catalogs: [constrainedLayout, constrainedContent],
+    onRendererMessage: (message) => outbound.push(message),
+  });
+  create(engine, { components: [{ ...menuItem, id: "root" }] });
+  assert.equal(engine.getSurface("main"), undefined);
+  assert.deepEqual(engine.getErrors().at(-1), {
+    code: "UNALLOWED_PARENT",
+    message:
+      'A2UI component type "MenuItem" does not allow "Surface" as a parent',
+    severity: "error",
+    surfaceId: "main",
+    catalogId: content.id,
+    componentId: "root",
+    path: "/components/root",
+  });
+
+  const ajv = new Ajv2020({ strict: false, validateFormats: false });
+  function load(name) {
+    return JSON.parse(
+      readFileSync(
+        new URL(`../fixtures/a2ui/v1_0/${name}.json`, import.meta.url),
+      ),
+    );
+  }
+  ajv.addSchema(load("common_types"));
+  ajv.addSchema({
+    $id: "https://a2ui.org/specification/v1_0/catalog.json",
+    $defs: { anyFunction: false },
+  });
+  const validate = ajv.compile(load("renderer_to_agent"));
+  assert.equal(outbound.length, 1);
+  assert.equal(validate(outbound[0]), true, JSON.stringify(validate.errors));
+  assert.equal(outbound[0].error.code, "UNALLOWED_PARENT");
+  assert.equal(outbound[0].error.path, "/components/root");
+
+  create(engine, { catalogId: layout.id, components: [menu, menuItem] });
+  assert.deepEqual(engine.getSurface("main").pendingComponentIds, []);
+  update(engine, [{ ...menuItem, component: "Divider" }]);
+  assert.equal(outbound.length, 2);
+  assert.equal(validate(outbound[1]), true, JSON.stringify(validate.errors));
+  assert.equal(outbound[1].error.code, "UNALLOWED_CHILD");
+  engine.dispose();
+});
+
+test("validates streamed template references and preserves the accepted graph", () => {
+  const engine = createA2UIEngine({
+    catalogs: [constrainedLayout, constrainedContent],
+  });
+  // Adapted from the pinned test_v10_topology_template_child_reachable case.
+  const templateMenu = {
+    ...menu,
+    children: { componentId: "item", path: "/items" },
+  };
+  create(engine, { catalogId: layout.id, components: [templateMenu] });
+  const pending = engine.getSurface("main");
+  assert.deepEqual(pending.pendingComponentIds, ["item"]);
+
+  update(engine, [{ ...menuItem, component: "Divider" }]);
+  assert.equal(engine.getSurface("main"), pending);
+  assert.equal(engine.getErrors().at(-1).code, "UNALLOWED_CHILD");
+  assert.equal(engine.getErrors().at(-1).catalogId, layout.id);
+  assert.equal(engine.getErrors().at(-1).componentId, "root");
+
+  update(engine, [menuItem]);
+  const accepted = engine.getSurface("main");
+  assert.deepEqual(accepted.pendingComponentIds, []);
+
+  update(engine, [{ ...menuItem, component: "RootOnly" }]);
+  assert.equal(engine.getSurface("main"), accepted);
+  assert.equal(engine.getErrors().at(-1).code, "UNALLOWED_PARENT");
+  assert.equal(engine.getErrors().at(-1).catalogId, content.id);
+  assert.equal(engine.getErrors().at(-1).componentId, "item");
+  engine.dispose();
+});
+
+test("placement uses the resolved definition when catalogs share a type name", () => {
+  const restrictedContent = {
+    ...content,
+    components: {
+      Card: { ...content.components.Card, allowedParents: [] },
+    },
+  };
+  const engine = createA2UIEngine({ catalogs: [layout, restrictedContent] });
+  create(engine, { catalogId: layout.id, components: [root] });
+  const accepted = engine.getSurface("main");
+  update(engine, [child]);
+  assert.equal(engine.getSurface("main"), accepted);
+  assert.equal(engine.getErrors().at(-1).code, "UNALLOWED_PARENT");
+  assert.equal(engine.getErrors().at(-1).catalogId, content.id);
+  update(engine, [{ id: "child", component: "Card", child: "pending" }]);
+  assert.deepEqual(engine.getSurface("main").pendingComponentIds, ["pending"]);
   engine.dispose();
 });

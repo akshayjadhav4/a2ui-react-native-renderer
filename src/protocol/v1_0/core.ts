@@ -8,6 +8,7 @@ import {
 import type {
   A2UIEngineOptions,
   A2UIRegisteredCatalog,
+  A2UIRegisteredComponent,
 } from "../../engine/types.js";
 import type { A2UIComponentAction } from "../../catalog/types.js";
 import type { A2UIRendererError } from "../../errors/types.js";
@@ -29,6 +30,11 @@ import {
   type ActionMessage,
 } from "./actions.js";
 import { SurfaceMessageSchema } from "./wireSchemas.js";
+import {
+  validatePlacement,
+  type ComponentPlacement,
+  type PlacementError,
+} from "./validatePlacement.js";
 
 interface SurfaceSnapshot extends Omit<
   A2UIRenderingSurface,
@@ -47,11 +53,26 @@ interface SurfaceSnapshot extends Omit<
 
 interface RegisteredCatalog extends A2UIRegisteredCatalog {
   readonly protocolVersion?: string;
+  readonly components: Readonly<
+    Record<string, A2UIRegisteredComponent & ComponentPlacement>
+  >;
 }
+
+type RendererMessage =
+  | ActionMessage
+  | {
+      readonly version: "1.0";
+      readonly error: Pick<
+        PlacementError,
+        "code" | "surfaceId" | "path" | "message"
+      >;
+    };
 
 type EngineOptions = Pick<A2UIEngineOptions, "limits" | "onError"> & {
   readonly catalogs: readonly RegisteredCatalog[];
-  readonly onRendererMessage?: (message: ActionMessage) => void | Promise<void>;
+  readonly onRendererMessage?: (
+    message: RendererMessage,
+  ) => void | Promise<void>;
 };
 type Creation = Extract<
   ReturnType<typeof SurfaceMessageSchema.parse>,
@@ -366,6 +387,28 @@ export function createA2UIEngine(options: EngineOptions) {
       return undefined;
     }
 
+    const placementError = validatePlacement(
+      surfaceId,
+      validation.components,
+      validation.edges,
+      (component) => {
+        const definitions = catalogs.get(component.catalogId)?.components;
+        return definitions !== undefined &&
+          Object.hasOwn(definitions, component.type)
+          ? definitions[component.type]
+          : undefined;
+      },
+    );
+    if (placementError !== undefined) {
+      reportError(placementError);
+      const { code, path, message } = placementError;
+      void deliverMessage(surfaceId, {
+        version: "1.0",
+        error: { code, surfaceId, path, message },
+      });
+      return undefined;
+    }
+
     return {
       rootId: Object.hasOwn(validation.components, "root") ? "root" : null,
       components: validation.components,
@@ -427,18 +470,22 @@ export function createA2UIEngine(options: EngineOptions) {
         );
         return;
       }
-      void deliverAction(message);
+      void deliverMessage(surfaceId, message);
     },
   };
 
-  async function deliverAction(message: ActionMessage): Promise<void> {
+  async function deliverMessage(
+    surfaceId: string,
+    message: RendererMessage,
+  ): Promise<void> {
+    if (disposed) return;
     try {
       await options.onRendererMessage?.(message);
     } catch (cause) {
       reject(
         "INVALID_MESSAGE",
         "A2UI renderer message callback failed",
-        message.action.surfaceId,
+        surfaceId,
         cause,
       );
     }
