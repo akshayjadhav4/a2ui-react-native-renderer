@@ -1,9 +1,15 @@
+import { cloneJson } from "./json.js";
 import {
   A2UI_ENGINE_INTERNALS,
   type A2UIEngineInternals,
-  type A2UIV1SurfaceSnapshot,
+  type A2UIRenderingComponent,
+  type A2UIRenderingSurface,
 } from "../../engine/internals.js";
-import type { A2UIEngineOptions } from "../../engine/types.js";
+import type {
+  A2UIEngineOptions,
+  A2UIRegisteredCatalog,
+} from "../../engine/types.js";
+import type { A2UIComponentAction } from "../../catalog/types.js";
 import type { A2UIRendererError } from "../../errors/types.js";
 import {
   measureSerializedBytes,
@@ -14,17 +20,43 @@ import {
   A2UIArrayLengthLimitError,
   readDataPointer,
   updateDataPointer,
-} from "../v0_9/bindings.js";
-import { validateV1DynamicValue } from "./bindings.js";
-import { A2UIV1SurfaceMessageSchema } from "./wireSchemas.js";
+} from "../dataPointer.js";
+import { bindingRules, validateDynamicValue } from "./bindings.js";
+import {
+  resolveAction,
+  validateAction,
+  type Action,
+  type ActionMessage,
+} from "./actions.js";
+import { SurfaceMessageSchema } from "./wireSchemas.js";
 
-type EngineOptions = Pick<A2UIEngineOptions, "catalogs" | "limits" | "onError">;
+interface SurfaceSnapshot extends Omit<
+  A2UIRenderingSurface,
+  "theme" | "components"
+> {
+  readonly version: "1.0";
+  readonly components: Readonly<
+    Record<
+      string,
+      A2UIRenderingComponent & {
+        readonly catalogId: string;
+      }
+    >
+  >;
+}
+
+type EngineOptions = Pick<
+  A2UIEngineOptions,
+  "catalogs" | "limits" | "onError"
+> & {
+  readonly onRendererMessage?: (message: ActionMessage) => void | Promise<void>;
+};
 type Creation = Extract<
-  ReturnType<typeof A2UIV1SurfaceMessageSchema.parse>,
+  ReturnType<typeof SurfaceMessageSchema.parse>,
   { createSurface: unknown }
 >["createSurface"];
 
-export function createA2UIV1Engine(options: EngineOptions) {
+export function createA2UIEngine(options: EngineOptions) {
   const limits = resolveA2UIResourceLimits(options.limits);
   const catalogs = new Map(
     options.catalogs.map((catalog) => [catalog.id, catalog]),
@@ -35,7 +67,7 @@ export function createA2UIV1Engine(options: EngineOptions) {
     );
   }
 
-  const surfaces = new Map<string, A2UIV1SurfaceSnapshot>();
+  const surfaces = new Map<string, SurfaceSnapshot>();
   const usedSurfaceIds = new Set<string>();
   const surfaceErrors = new Map<string, A2UIRendererError>();
   const listeners = new Map<string, Set<() => void>>();
@@ -242,14 +274,11 @@ export function createA2UIV1Engine(options: EngineOptions) {
   function validateGraph(
     surfaceId: string,
     catalogId: string | undefined,
-    current: A2UIV1SurfaceSnapshot["components"],
+    current: SurfaceSnapshot["components"],
     components: NonNullable<Creation["components"]>,
     operation: "createSurface" | "updateComponents",
   ):
-    | Pick<
-        A2UIV1SurfaceSnapshot,
-        "rootId" | "components" | "pendingComponentIds"
-      >
+    | Pick<SurfaceSnapshot, "rootId" | "components" | "pendingComponentIds">
     | undefined {
     if (components.length === 0) {
       return {
@@ -300,8 +329,12 @@ export function createA2UIV1Engine(options: EngineOptions) {
       current,
       updates,
       limits,
-      validateExpressions(value, kind) {
-        if (kind === "DYNAMIC") validateV1DynamicValue(value);
+      validateExpressions(
+        value: unknown,
+        kind: "DYNAMIC" | "ACTION" | "CHECKABLE",
+      ): void {
+        if (kind === "DYNAMIC") validateDynamicValue(value);
+        if (kind === "ACTION") validateAction(value);
       },
     });
     if (!validation.success) {
@@ -335,33 +368,88 @@ export function createA2UIV1Engine(options: EngineOptions) {
   }
 
   const internals: A2UIEngineInternals = {
-    getCatalog: (catalogId) => catalogs.get(catalogId),
-    getSurfaceError: (surfaceId) => surfaceErrors.get(surfaceId),
+    readBindingPath: bindingRules.readBindingPath,
+    tracksCollectionIndices: true,
+    getComponentCatalogId: (
+      _surface: A2UIRenderingSurface,
+      component: A2UIRenderingComponent | undefined,
+    ): string | undefined => component?.catalogId,
+    getBindingRules: () => bindingRules,
+    getCatalog: (catalogId: string): A2UIRegisteredCatalog | undefined =>
+      catalogs.get(catalogId),
+    getSurfaceError: (surfaceId: string): A2UIRendererError | undefined =>
+      surfaceErrors.get(surfaceId),
     reportError,
-    setDataValue: (surfaceId, path, value) => {
+    setDataValue: (surfaceId: string, path: string, value: unknown): void => {
       updateDataModel(surfaceId, path, value, false);
     },
-    dispatchAction: (surfaceId) => {
-      reject("INVALID_MESSAGE", "A2UI 1.0 actions are not enabled", surfaceId);
+    dispatchAction(
+      surfaceId: string,
+      componentId: string,
+      scopePath: string,
+      action: A2UIComponentAction | Action,
+      collectionIndex?: number,
+    ): void {
+      if (disposed) return;
+      const surface = surfaces.get(surfaceId);
+      if (
+        surface === undefined ||
+        !Object.hasOwn(surface.components, componentId)
+      ) {
+        reject(
+          "INVALID_MESSAGE",
+          "Cannot dispatch an A2UI action from a missing component",
+          surfaceId,
+        );
+        return;
+      }
+      let message: ActionMessage;
+      try {
+        message = resolveAction(action, {
+          surfaceId,
+          sourceComponentId: componentId,
+          scopePath,
+          dataModel: surface.dataModel,
+          collectionIndex,
+        });
+      } catch (cause) {
+        reject(
+          "INVALID_MESSAGE",
+          "A2UI 1.0 action could not be resolved",
+          surfaceId,
+          cause,
+        );
+        return;
+      }
+      void deliverAction(message);
     },
   };
+
+  async function deliverAction(message: ActionMessage): Promise<void> {
+    try {
+      await options.onRendererMessage?.(message);
+    } catch (cause) {
+      reject(
+        "INVALID_MESSAGE",
+        "A2UI renderer message callback failed",
+        message.action.surfaceId,
+        cause,
+      );
+    }
+  }
 
   return Object.freeze({
     [A2UI_ENGINE_INTERNALS]: internals,
     applyMessage(input: unknown): void {
       if (disposed) return;
-      const parsed = A2UIV1SurfaceMessageSchema.safeParse(input);
+      const parsed = SurfaceMessageSchema.safeParse(input);
       if (!parsed.success) {
-        const wrongVersion = parsed.error.issues.some(
-          (issue) =>
-            issue.code === "invalid_union" &&
-            issue.unionErrors[0]?.issues.some(
-              (entry) =>
-                entry.code === "invalid_literal" &&
-                entry.path[0] === "version" &&
-                typeof entry.received === "string",
-            ),
-        );
+        const wrongVersion =
+          typeof input === "object" &&
+          input !== null &&
+          "version" in input &&
+          typeof input.version === "string" &&
+          input.version !== "1.0";
         reject(
           wrongVersion ? "UNSUPPORTED_VERSION" : "INVALID_MESSAGE",
           wrongVersion
@@ -432,37 +520,4 @@ export function createA2UIV1Engine(options: EngineOptions) {
       listeners.clear();
     },
   });
-}
-
-function cloneJson(value: unknown, ancestors = new Set<object>()): unknown {
-  if (
-    value === null ||
-    typeof value === "string" ||
-    typeof value === "boolean" ||
-    (typeof value === "number" && Number.isFinite(value))
-  )
-    return value;
-  if (typeof value !== "object" || ancestors.has(value)) {
-    throw new TypeError("Invalid JSON value");
-  }
-  ancestors.add(value);
-  try {
-    if (Array.isArray(value))
-      return Object.freeze(
-        Array.from(value, (item) => cloneJson(item, ancestors)),
-      );
-    const prototype: unknown = Object.getPrototypeOf(value);
-    if (prototype !== Object.prototype && prototype !== null)
-      throw new TypeError("Invalid JSON object");
-    return Object.freeze(
-      Object.fromEntries(
-        Object.entries(value).map(([key, nested]) => [
-          key,
-          cloneJson(nested, ancestors),
-        ]),
-      ),
-    );
-  } finally {
-    ancestors.delete(value);
-  }
 }

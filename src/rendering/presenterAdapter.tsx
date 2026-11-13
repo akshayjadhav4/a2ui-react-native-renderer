@@ -12,10 +12,12 @@ import type {
   A2UIComponentAction,
   A2UIPresenter,
   A2UIPresenterProps,
+  A2UIResolvedChild,
 } from "../catalog/types.js";
 import {
   getA2UIEngineInternals,
   type A2UIRenderingEngine,
+  type A2UIEngineInternals,
   type A2UIRenderingSurface,
 } from "../engine/internals.js";
 import type {
@@ -29,20 +31,13 @@ import {
   A2UIRecoveryFallback,
   type A2UIRecoveryConfig,
 } from "../errors/DevelopmentFallback.js";
-import { readDataPointer } from "../protocol/v0_9/bindings.js";
-import { matchesA2UIDynamicKind } from "../protocol/v0_9/behavior.js";
-import { isA2UIFunctionInvocationError } from "../protocol/v0_9/functions.js";
-import {
-  readLegacyBindingPath,
-  resolvePresenterProps as resolveLegacyProps,
-} from "../protocol/v0_9/resolveProps.js";
-import {
-  readV1BindingPath,
-  v1PropBindings,
-} from "../protocol/v1_0/bindings.js";
+import { readDataPointer } from "../protocol/dataPointer.js";
+import { matchesA2UIDynamicKind } from "../catalog/schemaBehavior.js";
+import { isA2UIFunctionInvocationError } from "../errors/functionInvocation.js";
 import {
   resolvePresenterProps,
   type A2UIDataSetter,
+  type A2UIDataWrite,
   type A2UISetterFactory,
 } from "./resolveProps.js";
 
@@ -121,15 +116,15 @@ export function A2UIComponentNode({
       ? surface.components[componentId]
       : undefined;
   const catalogId =
-    surface?.version === "1.0"
-      ? surface.components[componentId]?.catalogId
-      : surface?.catalogId;
-  const theme = surface?.version === "1.0" ? undefined : surface?.theme;
+    surface === undefined
+      ? undefined
+      : internals.getComponentCatalogId(surface, sourceComponent);
+  const theme = surface?.theme;
   const isPending =
     sourceComponent === undefined &&
     (surface?.pendingComponentIds.includes(componentId) ?? false);
   const setData = useCallback<A2UIDataSetter>(
-    (write) => {
+    (write: A2UIDataWrite): void => {
       const currentSurface = engine.getSurface(surfaceId);
       const currentComponent =
         currentSurface !== undefined &&
@@ -155,10 +150,7 @@ export function A2UIComponentNode({
         });
         return;
       }
-      const currentBindingPath =
-        currentSurface?.version === "1.0"
-          ? readV1BindingPath(currentBinding)
-          : readLegacyBindingPath(currentBinding);
+      const currentBindingPath = internals.readBindingPath(currentBinding);
       if (
         currentComponent !== sourceComponent ||
         currentBindingPath !== write.bindingPath
@@ -181,7 +173,7 @@ export function A2UIComponentNode({
 
   const createSetter = useMemo<A2UISetterFactory>(() => {
     const setters = new Map<string, (value: unknown) => void>();
-    return (binding) => {
+    return (binding: Omit<A2UIDataWrite, "value">) => {
       const key = JSON.stringify([
         binding.propertyPath,
         binding.path,
@@ -190,7 +182,7 @@ export function A2UIComponentNode({
       ]);
       let setter = setters.get(key);
       if (setter === undefined) {
-        setter = (value) => {
+        setter = (value: unknown): void => {
           setData({ ...binding, value });
         };
         setters.set(key, setter);
@@ -204,6 +196,7 @@ export function A2UIComponentNode({
       surface === undefined || isPending
         ? null
         : resolvePresenter(
+            internals,
             catalogId === undefined
               ? undefined
               : internals.getCatalog(catalogId),
@@ -266,9 +259,15 @@ export function A2UIComponentNode({
   );
   const dispatch = useCallback(
     (action: A2UIComponentAction): void => {
-      internals.dispatchAction(surfaceId, componentId, scopePath, action);
+      internals.dispatchAction(
+        surfaceId,
+        componentId,
+        scopePath,
+        action,
+        collectionIndex,
+      );
     },
-    [internals, surfaceId, componentId, scopePath],
+    [internals, surfaceId, componentId, scopePath, collectionIndex],
   );
 
   if (surface === undefined) return null;
@@ -331,6 +330,7 @@ function createPresenterError(
 }
 
 function resolvePresenter(
+  internals: A2UIEngineInternals,
   catalog: A2UIRegisteredCatalog | undefined,
   catalogId: string | undefined,
   surface: A2UIRenderingSurface,
@@ -413,39 +413,33 @@ function resolvePresenter(
   }
 
   try {
-    const templateIndices =
-      surface.version === "1.0"
-        ? new Map<string, Map<string, number>>()
-        : undefined;
-    const props =
+    const parsedProps: Record<string, unknown> = parsed.data;
+    const templateIndices = internals.tracksCollectionIndices
+      ? new Map<string, Map<string, number>>()
+      : undefined;
+    const props = resolvePresenterProps(
+      definition.schema,
+      parsedProps,
+      surface.dataModel,
+      scopePath,
+      setData,
+      internals.getBindingRules(catalog),
+      createSetter,
       templateIndices === undefined
-        ? resolveLegacyProps(
-            definition.schema,
-            parsed.data,
-            surface.dataModel,
-            scopePath,
-            setData,
-            catalog.functions,
-            createSetter,
-          )
-        : resolvePresenterProps(
-            definition.schema,
-            parsed.data,
-            surface.dataModel,
-            scopePath,
-            setData,
-            v1PropBindings,
-            createSetter,
-            {
-              collectionIndex,
-              onTemplateChild({ id, basePath }, index) {
-                const indices =
-                  templateIndices.get(id) ?? new Map<string, number>();
-                indices.set(basePath, index);
-                templateIndices.set(id, indices);
-              },
+        ? undefined
+        : {
+            collectionIndex,
+            onTemplateChild(
+              { id, basePath }: A2UIResolvedChild,
+              index: number,
+            ): void {
+              const indices =
+                templateIndices.get(id) ?? new Map<string, number>();
+              indices.set(basePath, index);
+              templateIndices.set(id, indices);
             },
-          );
+          },
+    );
     return {
       success: true,
       value: {

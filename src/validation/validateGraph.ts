@@ -1,7 +1,7 @@
 import {
   inspectA2UISchemaBehavior,
   type A2UISchemaBehavior,
-} from "../protocol/v0_9/behavior.js";
+} from "../catalog/schemaBehavior.js";
 
 import type { A2UIRegisteredCatalog } from "../engine/types.js";
 import type { A2UIRendererError } from "../errors/types.js";

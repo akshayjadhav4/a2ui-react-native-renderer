@@ -1,5 +1,7 @@
+import type { A2UIPropBindingRules } from "../rendering/resolveProps.js";
 import type { A2UIComponentAction } from "../catalog/types.js";
 import type { A2UIRendererError } from "../errors/types.js";
+import type { Action as ProtocolAction } from "../protocol/v1_0/actions.js";
 import type {
   A2UIComponentSnapshot,
   A2UIEngine,
@@ -7,18 +9,17 @@ import type {
   A2UISurfaceSnapshot,
 } from "./types.js";
 
-export interface A2UIV1SurfaceSnapshot extends Omit<
+export interface A2UIRenderingSurface extends Omit<
   A2UISurfaceSnapshot,
-  "version" | "theme" | "catalogId" | "components"
+  "version" | "catalogId" | "components"
 > {
-  readonly version: "1.0";
   readonly catalogId?: string;
-  readonly components: Readonly<
-    Record<string, A2UIComponentSnapshot & { readonly catalogId: string }>
-  >;
+  readonly components: Readonly<Record<string, A2UIRenderingComponent>>;
 }
 
-export type A2UIRenderingSurface = A2UISurfaceSnapshot | A2UIV1SurfaceSnapshot;
+export interface A2UIRenderingComponent extends A2UIComponentSnapshot {
+  readonly catalogId?: string;
+}
 
 export interface A2UIRenderingEngine extends Pick<
   A2UIEngine,
@@ -30,6 +31,13 @@ export interface A2UIRenderingEngine extends Pick<
 export const A2UI_ENGINE_INTERNALS = Symbol("A2UI_ENGINE_INTERNALS");
 
 export interface A2UIEngineInternals {
+  readonly readBindingPath: A2UIPropBindingRules["readBindingPath"];
+  readonly tracksCollectionIndices?: boolean;
+  getComponentCatalogId(
+    surface: A2UIRenderingSurface,
+    component: A2UIRenderingComponent | undefined,
+  ): string | undefined;
+  getBindingRules(catalog: A2UIRegisteredCatalog): A2UIPropBindingRules;
   getCatalog(catalogId: string): A2UIRegisteredCatalog | undefined;
   getSurfaceError(surfaceId: string): A2UIRendererError | undefined;
   reportError(error: A2UIRendererError): void;
@@ -38,27 +46,34 @@ export interface A2UIEngineInternals {
     surfaceId: string,
     componentId: string,
     scopePath: string,
-    action: A2UIComponentAction,
+    action: A2UIComponentAction | ProtocolAction,
+    collectionIndex?: number,
   ): void;
 }
 
-export type A2UIEngineWithInternals = A2UIEngine & {
+interface A2UIInternalEngine extends A2UIRenderingEngine {
   readonly [A2UI_ENGINE_INTERNALS]: A2UIEngineInternals;
-};
+}
+
+export type A2UIEngineWithInternals = A2UIEngine & A2UIInternalEngine;
 
 export function getA2UIEngineInternals(
   engine: A2UIRenderingEngine,
 ): A2UIEngineInternals {
-  const candidate = engine as Partial<
-    Pick<A2UIEngineWithInternals, typeof A2UI_ENGINE_INTERNALS>
-  >;
-  const internals = candidate[A2UI_ENGINE_INTERNALS];
-
-  if (internals === undefined) {
+  if (!hasEngineInternals(engine)) {
     throw new TypeError(
       "A2UIProvider received an engine that was not created by createA2UIEngine",
     );
   }
 
-  return internals;
+  return engine[A2UI_ENGINE_INTERNALS];
+}
+
+function hasEngineInternals(
+  engine: A2UIRenderingEngine,
+): engine is A2UIInternalEngine {
+  return (
+    A2UI_ENGINE_INTERNALS in engine &&
+    engine[A2UI_ENGINE_INTERNALS] !== undefined
+  );
 }

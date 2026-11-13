@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import Ajv2020 from "ajv/dist/2020.js";
-import { A2UIV1SurfaceMessageSchema } from "../../lib/module/protocol/v1_0/wireSchemas.js";
+import { SurfaceMessageSchema } from "../../lib/module/protocol/v1_0/wireSchemas.js";
 
 function readSchema(name) {
   const url = new URL(`../fixtures/a2ui/v1_0/${name}.json`, import.meta.url);
@@ -135,7 +135,7 @@ test("the 1.0 parser accepts all four surface envelopes and preserves their data
       true,
       ajv.errorsText(validateAgentMessage.errors),
     );
-    assert.deepEqual(A2UIV1SurfaceMessageSchema.parse(message), message);
+    assert.deepEqual(SurfaceMessageSchema.parse(message), message);
   }
 });
 
@@ -157,13 +157,13 @@ test("the 1.0 parser rejects invalid surface envelopes", () => {
   for (const message of messages) {
     assert.equal(validateAgentMessage(message), false, JSON.stringify(message));
     assert.equal(
-      A2UIV1SurfaceMessageSchema.safeParse(message).success,
+      SurfaceMessageSchema.safeParse(message).success,
       false,
       JSON.stringify(message),
     );
   }
   assert.equal(
-    A2UIV1SurfaceMessageSchema.safeParse({
+    SurfaceMessageSchema.safeParse({
       version: "1.0",
       updateDataModel: { surfaceId: "example", value: undefined },
     }).success,

@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createA2UIV1Engine } from "../../lib/module/protocol/v1_0/core.js";
+import { createA2UIEngine } from "../../lib/module/protocol/v1_0/core.js";
 
 function createEngine(dataModel, limits) {
-  const engine = createA2UIV1Engine({
+  const engine = createA2UIEngine({
     catalogs: [{ id: "example", components: {}, functions: [] }],
     limits,
   });

@@ -4,7 +4,7 @@ import type { A2UIComponentDefinition } from "./types.js";
 import {
   inspectA2UISchemaBehavior,
   type A2UISchemaBehavior,
-} from "../protocol/v0_9/behavior.js";
+} from "./schemaBehavior.js";
 
 export function defineA2UIComponent<
   const Schema extends z.AnyZodObject,

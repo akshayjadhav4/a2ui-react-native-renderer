@@ -3,9 +3,9 @@ import type { A2UIPropBindingRules } from "../../rendering/resolveProps.js";
 import {
   matchesA2UIDynamicKind,
   type A2UISchemaBehavior,
-} from "../v0_9/behavior.js";
-import { readDataPointer, resolveBindingPath } from "../v0_9/bindings.js";
-import { A2UIFunctionInvocationError } from "../v0_9/functions.js";
+} from "../../catalog/schemaBehavior.js";
+import { readDataPointer, resolveBindingPath } from "../dataPointer.js";
+import { A2UIFunctionInvocationError } from "../../errors/functionInvocation.js";
 
 const DataBindingSchema = z.object({ "@path": z.string() }).strict();
 const IndexCallSchema = z
@@ -16,30 +16,41 @@ const IndexCallSchema = z
   })
   .strict();
 
-export const A2UIV1DynamicNumberSchema = z
+export const DynamicNumberSchema = z
   .union([z.number().finite(), DataBindingSchema, IndexCallSchema])
   .describe("A2UI:DynamicNumber");
 
-export const A2UIV1DynamicStringSchema = z
+export const DynamicStringSchema = z
   .union([z.string(), DataBindingSchema])
   .describe("A2UI:DynamicString");
 
-export const A2UIV1DynamicValueSchema = z
-  .unknown()
-  .describe("A2UI:DynamicValue");
+export const DynamicValueSchema = z.unknown().describe("A2UI:DynamicValue");
 
-export function readV1BindingPath(value: unknown): string | undefined {
+export function readBindingPath(value: unknown): string | undefined {
   if (!isRecord(value) || !Object.hasOwn(value, "@path")) return undefined;
   const parsed = DataBindingSchema.safeParse(value);
   return parsed.success ? parsed.data["@path"] : undefined;
 }
 
-export function validateV1DynamicValue(value: unknown): void {
+export function validateDynamicValue(value: unknown): void {
   visitDynamicValue(value, undefined);
 }
 
-export const v1PropBindings: A2UIPropBindingRules = {
-  readBindingPath: readV1BindingPath,
+export function resolveExpression(
+  value: unknown,
+  dataModel: unknown,
+  scopePath: string,
+  collectionIndex?: number,
+): unknown {
+  return visitDynamicValue(
+    value,
+    (path) => readDataPointer(dataModel, resolveBindingPath(scopePath, path)),
+    collectionIndex,
+  );
+}
+
+export const bindingRules: A2UIPropBindingRules = {
+  readBindingPath: readBindingPath,
   resolveDynamicValue(
     value: unknown,
     behavior: Extract<A2UISchemaBehavior, { type: "DYNAMIC" }>,
@@ -47,9 +58,10 @@ export const v1PropBindings: A2UIPropBindingRules = {
     scopePath: string,
     collectionIndex?: number,
   ): unknown {
-    const resolved = visitDynamicValue(
+    const resolved = resolveExpression(
       value,
-      (path) => readDataPointer(dataModel, resolveBindingPath(scopePath, path)),
+      dataModel,
+      scopePath,
       collectionIndex,
     );
     if (resolved !== undefined && !matchesA2UIDynamicKind(resolved, behavior)) {
@@ -95,7 +107,7 @@ function resolveIndex(
   const { args } = IndexCallSchema.parse(value);
   let offset: unknown = 0;
   if (args?.offset !== undefined) {
-    const expression = A2UIV1DynamicNumberSchema.parse(args.offset);
+    const expression = DynamicNumberSchema.parse(args.offset);
     offset = visitDynamicValue(expression, read, collectionIndex);
   }
 

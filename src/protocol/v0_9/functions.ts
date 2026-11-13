@@ -1,3 +1,8 @@
+import { A2UIFunctionInvocationError } from "../../errors/functionInvocation.js";
+export {
+  A2UIFunctionInvocationError,
+  isA2UIFunctionInvocationError,
+} from "../../errors/functionInvocation.js";
 import { FunctionCallSchema } from "./commonSchemas.js";
 
 import type {
@@ -12,16 +17,6 @@ import {
 import type { A2UIFunctionCallValue } from "./schemas.js";
 
 const MAX_FUNCTION_DEPTH = 32;
-
-export class A2UIFunctionInvocationError extends Error {
-  readonly functionName: string;
-
-  constructor(functionName: string, message: string, cause?: unknown) {
-    super(message, cause === undefined ? undefined : { cause });
-    this.name = "A2UIFunctionInvocationError";
-    this.functionName = functionName;
-  }
-}
 
 export interface EvaluateA2UIFunctionInput {
   readonly call: unknown;
@@ -40,12 +35,6 @@ export function evaluateA2UIFunction({
     functions.map((definition) => [definition.name, definition]),
   );
   return evaluateCall(call, functionMap, dataModel, scopePath, 0);
-}
-
-export function isA2UIFunctionInvocationError(
-  value: unknown,
-): value is A2UIFunctionInvocationError {
-  return value instanceof A2UIFunctionInvocationError;
 }
 
 function evaluateCall(

@@ -1,3 +1,7 @@
+import {
+  createBindingRules,
+  readLegacyBindingPath,
+} from "../protocol/v0_9/resolveProps.js";
 import type { A2UIRendererError } from "../errors/types.js";
 import { prepareClientDataModel } from "./clientDataModel.js";
 import { resolveA2UIAction } from "./actions.js";
@@ -192,6 +196,9 @@ export function createA2UIEngine(options: A2UIEngineOptions): A2UIEngine {
       surfaceListeners.clear();
     },
     [A2UI_ENGINE_INTERNALS]: {
+      readBindingPath: readLegacyBindingPath,
+      getComponentCatalogId: (surface) => surface.catalogId,
+      getBindingRules: (catalog) => createBindingRules(catalog.functions),
       getCatalog(catalogId: string) {
         return catalogs.get(catalogId);
       },

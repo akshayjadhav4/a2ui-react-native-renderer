@@ -8,7 +8,7 @@ import {
   A2UIComponentIdSchema,
   defineA2UICatalog,
 } from "../../lib/module/index.js";
-import { createA2UIV1Engine } from "../../lib/module/protocol/v1_0/core.js";
+import { createA2UIEngine } from "../../lib/module/protocol/v1_0/core.js";
 import { A2UISurfaceContent } from "../../lib/module/react/A2UISurface.js";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -52,7 +52,7 @@ function initialMessage() {
 }
 
 test("one message publishes and mounts a complete 1.0 surface", async () => {
-  const engine = createA2UIV1Engine({ catalogs: [catalog] });
+  const engine = createA2UIEngine({ catalogs: [catalog] });
   const observed = [];
   const unsubscribe = engine.subscribeSurface("main", () =>
     observed.push(engine.getSurface("main")),
@@ -85,7 +85,7 @@ test("one message publishes and mounts a complete 1.0 surface", async () => {
 });
 
 test("rejected 1.0 creates leave no partial state and preserve an accepted surface", () => {
-  const engine = createA2UIV1Engine({ catalogs: [catalog] });
+  const engine = createA2UIEngine({ catalogs: [catalog] });
   const invalid = initialMessage();
   invalid.createSurface.components.push({
     id: "other",
@@ -105,7 +105,7 @@ test("rejected 1.0 creates leave no partial state and preserve an accepted surfa
 });
 
 test("1.0 creation rejects an oversized initial model without publishing a surface", () => {
-  const engine = createA2UIV1Engine({
+  const engine = createA2UIEngine({
     catalogs: [catalog],
     limits: { maxDataModelBytes: 8 },
   });
@@ -116,7 +116,7 @@ test("1.0 creation rejects an oversized initial model without publishing a surfa
 });
 
 test("streamed 1.0 components fill a pending child and deletion unmounts the surface", async () => {
-  const engine = createA2UIV1Engine({ catalogs: [catalog] });
+  const engine = createA2UIEngine({ catalogs: [catalog] });
   let view;
   try {
     engine.applyMessage({
@@ -173,7 +173,7 @@ test("streamed 1.0 components fill a pending child and deletion unmounts the sur
 });
 
 test("1.0 lifecycle rejects wrong-version and absent-surface updates and reserves accepted IDs", () => {
-  const engine = createA2UIV1Engine({ catalogs: [catalog] });
+  const engine = createA2UIEngine({ catalogs: [catalog] });
   const updateComponents = {
     surfaceId: "main",
     components: [

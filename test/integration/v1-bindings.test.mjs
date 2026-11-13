@@ -8,10 +8,10 @@ import {
   A2UIChildListSchema,
   defineA2UICatalog,
 } from "../../lib/module/index.js";
-import { createA2UIV1Engine } from "../../lib/module/protocol/v1_0/core.js";
+import { createA2UIEngine } from "../../lib/module/protocol/v1_0/core.js";
 import {
-  A2UIV1DynamicStringSchema,
-  A2UIV1DynamicValueSchema,
+  DynamicStringSchema,
+  DynamicValueSchema,
 } from "../../lib/module/protocol/v1_0/bindings.js";
 import { A2UISurfaceContent } from "../../lib/module/react/A2UISurface.js";
 
@@ -23,7 +23,7 @@ const catalog = defineA2UICatalog({
     List: {
       schema: z.object({
         children: A2UIChildListSchema,
-        index: A2UIV1DynamicValueSchema.optional(),
+        index: DynamicValueSchema.optional(),
       }),
       presenter: ({ props, renderChild }) =>
         React.createElement(
@@ -34,8 +34,8 @@ const catalog = defineA2UICatalog({
     },
     Field: {
       schema: z.object({
-        value: A2UIV1DynamicStringSchema,
-        config: A2UIV1DynamicValueSchema.optional(),
+        value: DynamicStringSchema,
+        config: DynamicValueSchema.optional(),
       }),
       presenter: ({ props }) =>
         React.createElement("NativeInput", {
@@ -48,7 +48,7 @@ const catalog = defineA2UICatalog({
 });
 
 test("1.0 evaluates @index within the closest collection and resolves the offset reactively", async () => {
-  const engine = createA2UIV1Engine({ catalogs: [catalog] });
+  const engine = createA2UIEngine({ catalogs: [catalog] });
   const call = { "@call": "@index" };
   engine.applyMessage({
     version: "1.0",
@@ -126,7 +126,7 @@ test("1.0 evaluates @index within the closest collection and resolves the offset
 });
 
 test("1.0 rejects @index outside a collection and validates offset syntax", async () => {
-  const engine = createA2UIV1Engine({ catalogs: [catalog] });
+  const engine = createA2UIEngine({ catalogs: [catalog] });
   engine.applyMessage({
     version: "1.0",
     createSurface: {
@@ -182,7 +182,7 @@ test("1.0 rejects @index outside a collection and validates offset syntax", asyn
 });
 
 test("1.0 template inputs read and edit the matching item and observe agent updates", async () => {
-  const engine = createA2UIV1Engine({ catalogs: [catalog] });
+  const engine = createA2UIEngine({ catalogs: [catalog] });
   const original = {
     id: "field",
     component: "Field",
@@ -253,7 +253,7 @@ test("1.0 template inputs read and edit the matching item and observe agent upda
 });
 
 test("1.0 preserves literal path and call keys and decodes escaped keys once", async () => {
-  const engine = createA2UIV1Engine({ catalogs: [catalog] });
+  const engine = createA2UIEngine({ catalogs: [catalog] });
   const send = (config) =>
     engine.applyMessage({
       version: "1.0",

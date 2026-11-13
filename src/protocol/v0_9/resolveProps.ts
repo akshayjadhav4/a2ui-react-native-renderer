@@ -30,21 +30,26 @@ export function resolvePresenterProps(
   functions: readonly A2UIFunctionDefinition[],
   setterFactory?: A2UISetterFactory,
 ): Readonly<Record<string, unknown>> {
-  const bindings: A2UIPropBindingRules = {
-    readBindingPath: readLegacyBindingPath,
-    resolveDynamicValue(value, behavior, model, path) {
-      return resolveLegacyValue(value, behavior, model, path, functions);
-    },
-  };
   return resolveProps(
     schema,
     rawProps,
     dataModel,
     scopePath,
     setData,
-    bindings,
+    createBindingRules(functions),
     setterFactory,
   );
+}
+
+export function createBindingRules(
+  functions: readonly A2UIFunctionDefinition[],
+): A2UIPropBindingRules {
+  return {
+    readBindingPath: readLegacyBindingPath,
+    resolveDynamicValue(value, behavior, model, path) {
+      return resolveLegacyValue(value, behavior, model, path, functions);
+    },
+  };
 }
 
 function resolveLegacyValue(

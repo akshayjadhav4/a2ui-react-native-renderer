@@ -4,11 +4,11 @@ import type { A2UIResolvedChild } from "../catalog/types.js";
 import {
   resolveBindingPath,
   resolveStructuralChildren,
-} from "../protocol/v0_9/bindings.js";
+} from "../protocol/dataPointer.js";
 import {
   inspectA2UISchemaBehavior,
   type A2UISchemaBehavior,
-} from "../protocol/v0_9/behavior.js";
+} from "../catalog/schemaBehavior.js";
 
 export interface A2UIDataWrite {
   readonly path: string;

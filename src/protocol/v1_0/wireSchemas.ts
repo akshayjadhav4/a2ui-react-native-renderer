@@ -100,7 +100,7 @@ const DeleteSurfaceMessageSchema = z
   })
   .strict();
 
-export const A2UIV1SurfaceMessageSchema = z.union([
+export const SurfaceMessageSchema = z.union([
   CreateSurfaceMessageSchema,
   UpdateComponentsMessageSchema,
   UpdateDataModelMessageSchema,
