@@ -3,6 +3,7 @@ import {
   createA2UIEngine,
   defineA2UICatalog,
   type A2UIClientDataModel,
+  type A2UISurfaceSnapshot,
 } from "a2ui-react-native-renderer";
 
 const catalog = defineA2UICatalog({
@@ -38,6 +39,22 @@ if (data) {
     }
   }
 }
+
+function legacyCatalogId(surface: A2UISurfaceSnapshot): string {
+  const version = surface.version;
+  switch (version) {
+    case "v0.9":
+    case "v0.9.1":
+      return surface.catalogId;
+    default: {
+      const unexpectedVersion: never = version;
+      throw new Error(`Unexpected version ${unexpectedVersion}`);
+    }
+  }
+}
+
+const surface = engine.getSurface("main");
+if (surface) legacyCatalogId(surface);
 // @ts-expect-error Explicit selection is required.
 engine.getClientDataModel();
 
