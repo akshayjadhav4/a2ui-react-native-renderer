@@ -31,6 +31,16 @@ ajv.addSchema({
 
 const validateAgentMessage = ajv.compile(agentSchema);
 const validateRendererMessage = ajv.compile(rendererSchema);
+const catalogDefinition = readSchema("catalog_definition");
+ajv.addSchema(catalogDefinition);
+const validateCatalog = ajv.getSchema(catalogDefinition.$id);
+const validateAgentCapabilities = ajv.compile(readSchema("agent_capabilities"));
+const validateRendererCapabilities = ajv.compile(
+  readSchema("renderer_capabilities"),
+);
+const validateRendererDataModel = ajv.compile(
+  readSchema("renderer_data_model"),
+);
 const createSurface = {
   surfaceId: "example",
   components: [{ id: "root", component: "Label", text: "Hello" }],
@@ -43,6 +53,54 @@ const action = {
   timestamp: "2026-11-13T00:00:00Z",
   context: { title: "Edited" },
 };
+
+test("the pinned catalog and capability schemas validate an inline catalog offline", () => {
+  const catalog = { catalogId: "urn:test:catalog", protocolVersion: "1.0" };
+  const supportedCatalogIds = [catalog.catalogId];
+  assert.equal(
+    validateCatalog(catalog),
+    true,
+    ajv.errorsText(validateCatalog.errors),
+  );
+  assert.equal(
+    validateAgentCapabilities({
+      "1.0": { supportedCatalogIds, acceptsInlineCatalogs: true },
+    }),
+    true,
+  );
+  assert.equal(
+    validateAgentCapabilities({ "1.0": { acceptsInlineCatalogs: "yes" } }),
+    false,
+  );
+  assert.equal(
+    validateRendererCapabilities({
+      "1.0": { supportedCatalogIds, inlineCatalogs: [catalog] },
+    }),
+    true,
+  );
+  assert.equal(
+    validateRendererCapabilities({
+      "1.0": {
+        supportedCatalogIds,
+        inlineCatalogs: [{ protocolVersion: "1.0" }],
+      },
+    }),
+    false,
+  );
+});
+
+test("the pinned renderer data-model schema requires 1.0 and object-valued surfaces", () => {
+  const surfaces = { example: { input: "Edited" } };
+  assert.equal(validateRendererDataModel({ version: "1.0", surfaces }), true);
+  assert.equal(
+    validateRendererDataModel({ version: "v0.9.1", surfaces }),
+    false,
+  );
+  assert.equal(
+    validateRendererDataModel({ version: "1.0", surfaces: { example: [] } }),
+    false,
+  );
+});
 
 test("the upstream agent schema accepts inline creation and explicit deletion", () => {
   const messages = [

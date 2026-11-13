@@ -32,15 +32,19 @@ The common-type and catalog fixtures are byte-identical across these two
 versions; the server-to-client schema files differ. Compatibility is checked
 by the protocol and catalog-schema tests against these pinned fixtures.
 
-## A2UI 1.0 message fixtures
+## A2UI 1.0 message, catalog, and metadata fixtures
 
 The files below retain the upstream filenames, schema IDs, and exact bytes from
 [`58379ad4c7b23289992acea44e99126374e41063`](https://github.com/a2ui-project/a2ui/tree/58379ad4c7b23289992acea44e99126374e41063/specification/v1_0/json).
 The wire-contract test supplies an app-owned catalog at the schema's local
 `catalog.json` reference.
 
-| Local file                    | SHA-256                                                            |
-| ----------------------------- | ------------------------------------------------------------------ |
-| `v1_0/agent_to_renderer.json` | `2f575f783fdda0e4d175fe5d331661655e4a4901613262322792dae7e823761d` |
-| `v1_0/common_types.json`      | `c4e78305be1de73eecb37f8179ba169730250611703683af291b18135a6430dc` |
-| `v1_0/renderer_to_agent.json` | `58ecde02101f0f37566b5e238dc6ef6af628c3ff312fce0e17ab7670b7215465` |
+| Local file                        | SHA-256                                                            |
+| --------------------------------- | ------------------------------------------------------------------ |
+| `v1_0/agent_to_renderer.json`     | `2f575f783fdda0e4d175fe5d331661655e4a4901613262322792dae7e823761d` |
+| `v1_0/common_types.json`          | `c4e78305be1de73eecb37f8179ba169730250611703683af291b18135a6430dc` |
+| `v1_0/renderer_to_agent.json`     | `58ecde02101f0f37566b5e238dc6ef6af628c3ff312fce0e17ab7670b7215465` |
+| `v1_0/catalog_definition.json`    | `836a48b2deb7ae76c3b68cb4e79c2faa24cba36d4d5396474894796797364d44` |
+| `v1_0/agent_capabilities.json`    | `6a4282dfb26af95a73d960572a31b91c5d5c89d1f9e54cbb8d24c599afcbc3a2` |
+| `v1_0/renderer_capabilities.json` | `3ebd2889764d892df16d034643ecd9e3a3fc02f298fa05577b95d9e287e703de` |
+| `v1_0/renderer_data_model.json`   | `16f7d6a9aa31fed6fd3a1deb924db14a759ff6514bfe386a0dca8c48389cdbc8` |
