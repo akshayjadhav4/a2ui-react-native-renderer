@@ -67,6 +67,13 @@ import {
   resolveAccessibility,
   type AccessibilityExpressions,
 } from "./accessibility.js";
+import {
+  prepareRendererCapabilities,
+  prepareRendererDataModel,
+  type RendererCapabilities,
+  type RendererCapabilitiesOptions,
+  type RendererDataModel,
+} from "./rendererMetadata.js";
 
 interface SurfaceComponent extends A2UIRenderingComponent {
   readonly catalogId: string;
@@ -148,6 +155,7 @@ export function createA2UIEngine(options: EngineOptions) {
     }
     functionsByCatalog.set(catalog.id, definitions);
   }
+  const supportedCatalogIds = Object.freeze([...functionsByCatalog.keys()]);
 
   const surfaces = new Map<string, SurfaceSnapshot>();
   const usedSurfaceIds = new Set<string>();
@@ -746,6 +754,16 @@ export function createA2UIEngine(options: EngineOptions) {
       notify(surfaceId);
     },
     getSurface: (surfaceId: string) => surfaces.get(surfaceId),
+    getRendererCapabilities(
+      options?: RendererCapabilitiesOptions,
+    ): RendererCapabilities {
+      return prepareRendererCapabilities(supportedCatalogIds, options);
+    },
+    getRendererDataModel(
+      surfaceIds: readonly string[],
+    ): RendererDataModel | undefined {
+      return prepareRendererDataModel(surfaceIds, (id) => surfaces.get(id));
+    },
     getErrors: () => errors,
     subscribeSurface(surfaceId: string, listener: () => void): () => void {
       const current = listeners.get(surfaceId) ?? new Set<() => void>();
