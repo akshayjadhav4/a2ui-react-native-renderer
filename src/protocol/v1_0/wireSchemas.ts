@@ -159,6 +159,15 @@ export interface FunctionEnvelopeErrorMessage {
   readonly error: FunctionError & { readonly functionCallId: string };
 }
 
+export interface ExpressionErrorMessage {
+  readonly version: "1.0";
+  readonly error: {
+    readonly code: "EXPRESSION_ERROR";
+    readonly message: string;
+    readonly functionCallId: string;
+  };
+}
+
 export const FunctionCallIdMessageSchema = z.object({
   version: VersionSchema,
   callRendererFunction: z.object({ functionCallId: z.string() }),

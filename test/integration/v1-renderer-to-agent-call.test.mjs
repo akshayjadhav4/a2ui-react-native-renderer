@@ -169,10 +169,9 @@ test("checks the response type and rejects a gesture-only binding before sending
     assert.equal(invalid.view.root.findAllByType("Pending").length, 1);
     assert.equal(invalid.engine.getErrors().at(-1).code, "INVALID_MESSAGE");
     await respond(invalid.engine, { functionCallId, value: 123 });
-    assert.equal(
-      invalid.view.root.findByType("Fallback").props.code,
-      "FUNCTION_ERROR",
-    );
+    assert.equal(invalid.view.root.findByType("Text").props.children, null);
+    assert.equal(invalid.engine.getErrors().at(-1).code, "FUNCTION_ERROR");
+    assert.equal(validateRenderer(invalid.messages[1]), true);
   } finally {
     await unmount(invalid.engine, invalid.view);
   }
@@ -199,7 +198,8 @@ test("a rejected host send leaves pending state without resending the request", 
   });
   try {
     assert.equal(messages.length, 1);
-    assert.equal(view.root.findByType("Fallback").props.code, "FUNCTION_ERROR");
+    assert.equal(view.root.findByType("Text").props.children, null);
+    assert.equal(engine.getErrors().at(-1).code, "FUNCTION_ERROR");
     assert.equal(view.root.findAllByType("Pending").length, 0);
   } finally {
     await unmount(engine, view);

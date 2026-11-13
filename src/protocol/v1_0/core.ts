@@ -30,12 +30,20 @@ import {
 } from "./bindings.js";
 import { createRendererFunctions } from "./rendererFunctions.js";
 import { createAgentFunctions } from "./agentFunctions.js";
-import { isA2UIFunctionInvocationError } from "../../errors/functionInvocation.js";
-import { resolveAction, type Action, type ActionMessage } from "./actions.js";
+import {
+  A2UIAgentFunctionError,
+  isA2UIFunctionInvocationError,
+} from "../../errors/functionInvocation.js";
+import {
+  resolveActionWithAgent,
+  type Action,
+  type ActionMessage,
+} from "./actions.js";
 import {
   AgentMessageSchema,
   FunctionCallIdMessageSchema,
   type CallAgentFunctionMessage,
+  type ExpressionErrorMessage,
   type FunctionEnvelopeErrorMessage,
   type RendererFunctionResponseMessage,
 } from "./wireSchemas.js";
@@ -60,6 +68,7 @@ import {
 type RendererMessage =
   | ActionMessage
   | CallAgentFunctionMessage
+  | ExpressionErrorMessage
   | RendererFunctionResponseMessage
   | FunctionEnvelopeErrorMessage
   | {
@@ -154,6 +163,18 @@ export function createA2UIEngine(options: EngineOptions) {
         Object.freeze({ ...current, revision: current.revision + 1 }),
       );
       notify(surfaceId);
+    },
+    onFailure(surfaceId, functionCallId, error) {
+      reject("FUNCTION_ERROR", error.message, surfaceId, error);
+      if (functionCallId === undefined) return;
+      void deliverMessage(surfaceId, {
+        version: "1.0",
+        error: {
+          code: "EXPRESSION_ERROR",
+          functionCallId,
+          message: "A2UI agent function could not be resolved",
+        },
+      });
     },
   });
 
@@ -343,8 +364,15 @@ export function createA2UIEngine(options: EngineOptions) {
     ): string | undefined => component?.catalogId,
     getBindingRules: (_catalogId, surface, component) =>
       createBindingRules((scopePath) =>
-        createInvoker(surface.catalogId, "binding", (...args) =>
-          agentFunctions.invoke(surface, component, scopePath, ...args),
+        createInvoker(
+          surface.catalogId,
+          "binding",
+          agentFunctions.createInvoker(
+            surface,
+            component,
+            scopePath,
+            "binding",
+          ),
         ),
       ),
     resolveAccessibility(
@@ -371,18 +399,26 @@ export function createA2UIEngine(options: EngineOptions) {
       component,
       scopePath,
       collectionIndex,
+      onPending,
     ): A2UIValidationState | undefined {
       const checks = (component as SurfaceComponent).checks;
       if (checks === undefined) return undefined;
-      const invoke = createInvoker(surface.catalogId, "binding");
-      return resolveChecks(checks, (condition) =>
-        resolveExpression(
-          condition,
-          surface.dataModel,
-          scopePath,
-          collectionIndex,
-          invoke,
-        ),
+      const invoke = createInvoker(
+        surface.catalogId,
+        "binding",
+        agentFunctions.createInvoker(surface, component, scopePath, "binding"),
+      );
+      return resolveChecks(
+        checks,
+        (condition) =>
+          resolveExpression(
+            condition,
+            surface.dataModel,
+            scopePath,
+            collectionIndex,
+            invoke,
+          ),
+        onPending,
       );
     },
     getCatalog: (catalogId: string): A2UIRenderingCatalog | undefined =>
@@ -403,10 +439,11 @@ export function createA2UIEngine(options: EngineOptions) {
     ): void {
       if (disposed) return;
       const surface = surfaces.get(surfaceId);
-      if (
-        surface === undefined ||
-        !Object.hasOwn(surface.components, componentId)
-      ) {
+      const component =
+        surface === undefined || !Object.hasOwn(surface.components, componentId)
+          ? undefined
+          : surface.components[componentId];
+      if (surface === undefined || component === undefined) {
         reject(
           "INVALID_MESSAGE",
           "Cannot dispatch an A2UI action from a missing component",
@@ -414,18 +451,26 @@ export function createA2UIEngine(options: EngineOptions) {
         );
         return;
       }
-      let message: ActionMessage | undefined;
-      try {
-        message = resolveAction(action, {
-          surfaceId,
-          sourceComponentId: componentId,
-          scopePath,
-          dataModel: surface.dataModel,
-          collectionIndex,
-          invoke: createInvoker(surface.catalogId, "action"),
-          metadata,
-        });
-      } catch (cause) {
+      const isCurrent = () => {
+        const current = surfaces.get(surfaceId);
+        return (
+          !disposed &&
+          current?.components[componentId] === component &&
+          current.dataModel === surface.dataModel
+        );
+      };
+      const remote = agentFunctions.createInvoker(
+        surface,
+        component,
+        scopePath,
+        "action",
+      );
+      let invoke = createInvoker(surface.catalogId, "action", remote);
+      const send = (message: ActionMessage | undefined): void => {
+        if (message !== undefined) void deliverMessage(surfaceId, message);
+      };
+      const onError = (cause: unknown): void => {
+        if (cause instanceof A2UIAgentFunctionError) return;
         reject(
           isA2UIFunctionInvocationError(cause)
             ? "FUNCTION_ERROR"
@@ -434,9 +479,39 @@ export function createA2UIEngine(options: EngineOptions) {
           surfaceId,
           cause,
         );
-        return;
+      };
+      try {
+        const result = resolveActionWithAgent(
+          action,
+          {
+            surfaceId,
+            sourceComponentId: componentId,
+            scopePath,
+            dataModel: surface.dataModel,
+            collectionIndex,
+            invoke: (...args) => invoke(...args),
+            metadata,
+          },
+          isCurrent,
+          () => {
+            invoke = createInvoker(surface.catalogId, "binding", remote);
+          },
+        );
+        if (result instanceof Promise) {
+          void result.then(
+            (message) => {
+              if (isCurrent()) send(message);
+            },
+            (cause: unknown) => {
+              if (isCurrent()) onError(cause);
+            },
+          );
+        } else {
+          send(result);
+        }
+      } catch (cause) {
+        onError(cause);
       }
-      if (message !== undefined) void deliverMessage(surfaceId, message);
     },
   };
 

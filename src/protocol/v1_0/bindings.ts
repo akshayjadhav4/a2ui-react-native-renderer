@@ -6,7 +6,10 @@ import {
 } from "../../catalog/schemaBehavior.js";
 import { markA2UISchema } from "../schemaMarker.js";
 import { readDataPointer, resolveBindingPath } from "../dataPointer.js";
-import { A2UIFunctionInvocationError } from "../../errors/functionInvocation.js";
+import {
+  A2UIAgentFunctionError,
+  A2UIFunctionInvocationError,
+} from "../../errors/functionInvocation.js";
 import { FunctionCallSchema, type InvokeFunction } from "./functions.js";
 
 const MAX_FUNCTION_DEPTH = 32;
@@ -91,13 +94,19 @@ export function createBindingRules(
       scopePath: string,
       collectionIndex?: number,
     ): unknown {
-      const resolved = resolveExpression(
-        value,
-        dataModel,
-        scopePath,
-        collectionIndex,
-        createInvoker(scopePath),
-      );
+      let resolved: unknown;
+      try {
+        resolved = resolveExpression(
+          value,
+          dataModel,
+          scopePath,
+          collectionIndex,
+          createInvoker(scopePath),
+        );
+      } catch (cause) {
+        if (cause instanceof A2UIAgentFunctionError) return null;
+        throw cause;
+      }
       if (
         resolved !== undefined &&
         !matchesA2UIDynamicKind(resolved, behavior)

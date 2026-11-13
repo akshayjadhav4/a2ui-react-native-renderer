@@ -56,7 +56,8 @@ export interface A2UIEngineInternals {
     surface: A2UIRenderingSurface,
     component: A2UIRenderingComponent,
     scopePath: string,
-    collectionIndex?: number,
+    collectionIndex: number | undefined,
+    onPending: (start: () => Promise<void>) => void,
   ): A2UIValidationState | undefined;
   resolveAccessibility?(
     surface: A2UIRenderingSurface,

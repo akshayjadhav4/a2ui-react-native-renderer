@@ -10,6 +10,7 @@ import {
   validateDynamicValue,
 } from "./bindings.js";
 import type { InvokeFunction } from "./functions.js";
+import { A2UIPendingFunctionCall } from "../../errors/functionInvocation.js";
 
 export const ActionSchema = markA2UISchema(
   z
@@ -118,4 +119,39 @@ export function resolveAction(
       ...(metadata === undefined ? {} : { metadata }),
     }),
   });
+}
+
+export function resolveActionWithAgent(
+  action: unknown,
+  input: Parameters<typeof resolveAction>[1],
+  isCurrent: () => boolean,
+  onPause: () => void,
+): ActionMessage | undefined | Promise<ActionMessage | undefined> {
+  const completed = new Map<number, { value: unknown; nextIndex: number }>();
+  let index = 0;
+  const invoke: InvokeFunction = (call, resolveArgument) => {
+    const position = index++;
+    const previous = completed.get(position);
+    if (previous !== undefined) {
+      index = previous.nextIndex;
+      return previous.value;
+    }
+    const value = input.invoke(call, resolveArgument);
+    // A retry resumes after completed calls, including their nested arguments.
+    completed.set(position, { value, nextIndex: index });
+    return value;
+  };
+  function resolve():
+    ActionMessage | undefined | Promise<ActionMessage | undefined> {
+    if (!isCurrent()) return undefined;
+    index = 0;
+    try {
+      return resolveAction(action, { ...input, invoke });
+    } catch (cause) {
+      if (!(cause instanceof A2UIPendingFunctionCall)) throw cause;
+      onPause();
+      return cause.start().then(resolve);
+    }
+  }
+  return resolve();
 }

@@ -14,6 +14,8 @@ export class A2UIPendingFunctionCall extends Error {
   }
 }
 
+export class A2UIAgentFunctionError extends A2UIFunctionInvocationError {}
+
 export function isA2UIFunctionInvocationError(
   value: unknown,
 ): value is A2UIFunctionInvocationError {

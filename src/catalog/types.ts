@@ -66,6 +66,7 @@ export interface A2UICheckResult {
 
 export interface A2UIValidationState {
   readonly isValid: boolean;
+  readonly isPending?: boolean;
   readonly results: readonly A2UICheckResult[];
 }
 

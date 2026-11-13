@@ -5,6 +5,7 @@ import {
   InvalidFunctionCallError,
   prepareFunction,
   prepareFunctionResult,
+  validateFunctionCaller,
   validateFunctionDefinition,
   type FunctionCall,
   type FunctionContext,
@@ -97,6 +98,7 @@ export function createRendererFunctions(
         definition.execute === undefined &&
         invokeRemote !== undefined
       ) {
+        validateFunctionCaller(definition, context);
         return invokeRemote(catalogId, definition, call, resolveArgument);
       }
       return executeFunction(definition, call, resolveArgument, context);
