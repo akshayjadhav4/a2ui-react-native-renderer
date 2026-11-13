@@ -70,7 +70,7 @@ export function validateComponentUpdate({
 
 interface CatalogComponentUpdate<Metadata extends object> {
   readonly component: Readonly<Record<string, unknown>>;
-  readonly catalog: A2UIRegisteredCatalog;
+  readonly catalog: Pick<A2UIRegisteredCatalog, "id" | "components">;
   readonly metadata: Metadata;
 }
 
@@ -80,7 +80,7 @@ interface CatalogGraphUpdateInput<
   readonly catalogId?: string;
   readonly getCatalog: (
     component: ValidatedComponent & Metadata,
-  ) => A2UIRegisteredCatalog | undefined;
+  ) => Pick<A2UIRegisteredCatalog, "id" | "components"> | undefined;
   readonly updates: readonly CatalogComponentUpdate<Metadata>[];
 }
 

@@ -30,6 +30,11 @@ export interface A2UIRenderingEngine extends Pick<
 
 export const A2UI_ENGINE_INTERNALS = Symbol("A2UI_ENGINE_INTERNALS");
 
+export type A2UIRenderingCatalog = Pick<
+  A2UIRegisteredCatalog,
+  "id" | "components"
+>;
+
 export interface A2UIEngineInternals {
   readonly readBindingPath: A2UIPropBindingRules["readBindingPath"];
   readonly tracksCollectionIndices?: boolean;
@@ -37,8 +42,11 @@ export interface A2UIEngineInternals {
     surface: A2UIRenderingSurface,
     component: A2UIRenderingComponent | undefined,
   ): string | undefined;
-  getBindingRules(catalog: A2UIRegisteredCatalog): A2UIPropBindingRules;
-  getCatalog(catalogId: string): A2UIRegisteredCatalog | undefined;
+  getBindingRules(
+    catalogId: string,
+    surface: A2UIRenderingSurface,
+  ): A2UIPropBindingRules;
+  getCatalog(catalogId: string): A2UIRenderingCatalog | undefined;
   getSurfaceError(surfaceId: string): A2UIRendererError | undefined;
   reportError(error: A2UIRendererError): void;
   setDataValue(surfaceId: string, path: string, value: unknown): void;

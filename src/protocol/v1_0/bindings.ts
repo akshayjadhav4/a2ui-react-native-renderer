@@ -7,6 +7,9 @@ import {
 import { markA2UISchema } from "../schemaMarker.js";
 import { readDataPointer, resolveBindingPath } from "../dataPointer.js";
 import { A2UIFunctionInvocationError } from "../../errors/functionInvocation.js";
+import { FunctionCallSchema, type InvokeFunction } from "./functions.js";
+
+const MAX_FUNCTION_DEPTH = 32;
 
 const DataBindingSchema = z.object({ "@path": z.string() }).strict();
 const IndexCallSchema = z
@@ -17,16 +20,20 @@ const IndexCallSchema = z
   })
   .strict();
 
+export const CallSchema = z.union([IndexCallSchema, FunctionCallSchema]);
+
 export const DynamicNumberSchema = markA2UISchema(
   z
-    .union([z.number().finite(), DataBindingSchema, IndexCallSchema])
+    .union([z.number().finite(), DataBindingSchema, CallSchema])
     .describe("A2UI:DynamicNumber"),
   "DynamicNumber",
   "1.0",
 );
 
 export const DynamicStringSchema = markA2UISchema(
-  z.union([z.string(), DataBindingSchema]).describe("A2UI:DynamicString"),
+  z
+    .union([z.string(), DataBindingSchema, FunctionCallSchema])
+    .describe("A2UI:DynamicString"),
   "DynamicString",
   "1.0",
 );
@@ -44,7 +51,13 @@ export function readBindingPath(value: unknown): string | undefined {
 }
 
 export function validateDynamicValue(value: unknown): void {
-  visitDynamicValue(value, undefined);
+  visitDynamicValue(value, {}, 0);
+}
+
+interface ExpressionContext {
+  readonly read?: (path: string) => unknown;
+  readonly collectionIndex?: number | undefined;
+  readonly invoke?: InvokeFunction | undefined;
 }
 
 export function resolveExpression(
@@ -52,74 +65,112 @@ export function resolveExpression(
   dataModel: unknown,
   scopePath: string,
   collectionIndex?: number,
+  invoke?: InvokeFunction,
 ): unknown {
   return visitDynamicValue(
     value,
-    (path) => readDataPointer(dataModel, resolveBindingPath(scopePath, path)),
-    collectionIndex,
+    {
+      read: (path) =>
+        readDataPointer(dataModel, resolveBindingPath(scopePath, path)),
+      collectionIndex,
+      invoke,
+    },
+    0,
   );
 }
 
-export const bindingRules: A2UIPropBindingRules = {
-  readBindingPath: readBindingPath,
-  resolveDynamicValue(
-    value: unknown,
-    behavior: Extract<A2UISchemaBehavior, { type: "DYNAMIC" }>,
-    dataModel: unknown,
-    scopePath: string,
-    collectionIndex?: number,
-  ): unknown {
-    const resolved = resolveExpression(
-      value,
-      dataModel,
-      scopePath,
-      collectionIndex,
-    );
-    if (resolved !== undefined && !matchesA2UIDynamicKind(resolved, behavior)) {
-      throw new TypeError(`A2UI bound value has invalid ${behavior.kind} type`);
-    }
-    return resolved;
-  },
-};
+export function createBindingRules(
+  invoke: InvokeFunction,
+): A2UIPropBindingRules {
+  return {
+    readBindingPath,
+    resolveDynamicValue(
+      value: unknown,
+      behavior: Extract<A2UISchemaBehavior, { type: "DYNAMIC" }>,
+      dataModel: unknown,
+      scopePath: string,
+      collectionIndex?: number,
+    ): unknown {
+      const resolved = resolveExpression(
+        value,
+        dataModel,
+        scopePath,
+        collectionIndex,
+        invoke,
+      );
+      if (
+        resolved !== undefined &&
+        !matchesA2UIDynamicKind(resolved, behavior)
+      ) {
+        throw new TypeError(
+          `A2UI bound value has invalid ${behavior.kind} type`,
+        );
+      }
+      return resolved;
+    },
+  };
+}
 
 function visitDynamicValue(
   value: unknown,
-  read: ((path: string) => unknown) | undefined,
-  collectionIndex?: number,
+  context: ExpressionContext,
+  depth: number,
 ): unknown {
   if (Array.isArray(value)) {
     return Object.freeze(
-      value.map((item) => visitDynamicValue(item, read, collectionIndex)),
+      value.map((item) => visitDynamicValue(item, context, depth)),
     );
   }
   if (!isRecord(value)) return value;
   if (Object.hasOwn(value, "@path")) {
     const path = DataBindingSchema.parse(value)["@path"];
-    if (read !== undefined) return read(path);
+    if (context.read !== undefined) return context.read(path);
     readDataPointer(undefined, resolveBindingPath("/", path));
     return undefined;
   }
-  if (Object.hasOwn(value, "@call") && value["@call"] === "@index") {
-    return resolveIndex(value, read, collectionIndex);
+  if (Object.hasOwn(value, "@call")) {
+    const name =
+      typeof value["@call"] === "string" ? value["@call"] : "unknown";
+    if (depth >= MAX_FUNCTION_DEPTH) {
+      throw new A2UIFunctionInvocationError(
+        name,
+        "A2UI function call depth exceeded",
+      );
+    }
+    const resolve = (argument: unknown): unknown =>
+      visitDynamicValue(argument, context, depth + 1);
+    if (name === "@index") return resolveIndex(value, context, resolve);
+    const call = FunctionCallSchema.parse(value);
+    if (context.read === undefined) {
+      for (const argument of Object.values(call.args ?? {})) resolve(argument);
+      return undefined;
+    }
+    if (context.invoke === undefined) {
+      throw new A2UIFunctionInvocationError(
+        name,
+        "A2UI function context is unavailable",
+      );
+    }
+    return context.invoke(call, resolve);
   }
 
   const entries = Object.entries(value).map(([key, nested]) => [
     decodeLiteralKey(key),
-    visitDynamicValue(nested, read, collectionIndex),
+    visitDynamicValue(nested, context, depth),
   ]);
   return Object.freeze(Object.fromEntries(entries));
 }
 
 function resolveIndex(
   value: unknown,
-  read: ((path: string) => unknown) | undefined,
-  collectionIndex: number | undefined,
+  { read, collectionIndex }: ExpressionContext,
+  resolve: (argument: unknown) => unknown,
 ): number | undefined {
   const { args } = IndexCallSchema.parse(value);
   let offset: unknown = 0;
   if (args?.offset !== undefined) {
     const expression = DynamicNumberSchema.parse(args.offset);
-    offset = visitDynamicValue(expression, read, collectionIndex);
+    offset = resolve(expression);
   }
 
   if (read === undefined) return undefined;

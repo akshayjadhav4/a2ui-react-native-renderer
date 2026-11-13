@@ -264,9 +264,7 @@ test("rejects wrong-version and modified helpers and only emits references for m
   assert.throws(
     () =>
       exportA2UIV1CatalogSchema(
-        catalogWith(
-          z.object({ action: ActionSchema.extend({ other: z.string() }) }),
-        ),
+        catalogWith(z.object({ action: ActionSchema.refine(() => false) })),
       ),
     /Unsupported catalog schema at components\.Card\.action/,
   );

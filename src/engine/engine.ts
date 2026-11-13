@@ -198,7 +198,8 @@ export function createA2UIEngine(options: A2UIEngineOptions): A2UIEngine {
     [A2UI_ENGINE_INTERNALS]: {
       readBindingPath: readLegacyBindingPath,
       getComponentCatalogId: (surface) => surface.catalogId,
-      getBindingRules: (catalog) => createBindingRules(catalog.functions),
+      getBindingRules: (catalogId) =>
+        createBindingRules(catalogs.get(catalogId)?.functions ?? []),
       getCatalog(catalogId: string) {
         return catalogs.get(catalogId);
       },

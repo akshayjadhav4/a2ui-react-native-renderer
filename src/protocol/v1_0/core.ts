@@ -2,12 +2,12 @@ import { cloneJson } from "./json.js";
 import {
   A2UI_ENGINE_INTERNALS,
   type A2UIEngineInternals,
+  type A2UIRenderingCatalog,
   type A2UIRenderingComponent,
   type A2UIRenderingSurface,
 } from "../../engine/internals.js";
 import type {
   A2UIEngineOptions,
-  A2UIRegisteredCatalog,
   A2UIRegisteredComponent,
 } from "../../engine/types.js";
 import type { A2UIComponentAction } from "../../catalog/types.js";
@@ -22,7 +22,21 @@ import {
   readDataPointer,
   updateDataPointer,
 } from "../dataPointer.js";
-import { bindingRules, validateDynamicValue } from "./bindings.js";
+import {
+  createBindingRules,
+  readBindingPath,
+  validateDynamicValue,
+} from "./bindings.js";
+import {
+  executeFunction,
+  validateFunctionDefinition,
+  type FunctionDefinition,
+  type InvokeFunction,
+} from "./functions.js";
+import {
+  A2UIFunctionInvocationError,
+  isA2UIFunctionInvocationError,
+} from "../../errors/functionInvocation.js";
 import {
   resolveAction,
   validateAction,
@@ -51,8 +65,9 @@ interface SurfaceSnapshot extends Omit<
   >;
 }
 
-interface RegisteredCatalog extends A2UIRegisteredCatalog {
+interface RegisteredCatalog extends A2UIRenderingCatalog {
   readonly protocolVersion?: string;
+  readonly functions?: readonly FunctionDefinition[];
   readonly components: Readonly<
     Record<string, A2UIRegisteredComponent & ComponentPlacement>
   >;
@@ -88,6 +103,28 @@ export function createA2UIEngine(options: EngineOptions) {
     throw new TypeError(
       "A2UI engine requires at least one catalog and unique catalog IDs",
     );
+  }
+  const functionsByCatalog = new Map<
+    string,
+    ReadonlyMap<string, FunctionDefinition>
+  >();
+  for (const catalog of catalogs.values()) {
+    if (
+      catalog.protocolVersion !== undefined &&
+      catalog.protocolVersion !== "1.0"
+    )
+      continue;
+    const definitions = new Map<string, FunctionDefinition>();
+    for (const definition of catalog.functions ?? []) {
+      validateFunctionDefinition(definition);
+      if (definitions.has(definition.name)) {
+        throw new TypeError(
+          `A2UI catalog "${catalog.id}" contains duplicate function "${definition.name}"`,
+        );
+      }
+      definitions.set(definition.name, Object.freeze({ ...definition }));
+    }
+    functionsByCatalog.set(catalog.id, definitions);
   }
 
   const surfaces = new Map<string, SurfaceSnapshot>();
@@ -416,15 +453,42 @@ export function createA2UIEngine(options: EngineOptions) {
     };
   }
 
+  function createInvoker(
+    defaultCatalogId: string | undefined,
+    userActivated: boolean,
+  ): InvokeFunction {
+    return (call, resolveArgument) => {
+      const name = call["@call"];
+      const catalogId = call.catalogId ?? defaultCatalogId;
+      const definitions =
+        catalogId === undefined ? undefined : functionsByCatalog.get(catalogId);
+      if (definitions === undefined) {
+        throw new A2UIFunctionInvocationError(
+          name,
+          "A2UI function has no compatible registered catalog",
+        );
+      }
+      const definition = definitions.get(name);
+      if (definition === undefined) {
+        throw new A2UIFunctionInvocationError(
+          name,
+          "A2UI function is not registered in the resolved catalog",
+        );
+      }
+      return executeFunction(definition, call, resolveArgument, userActivated);
+    };
+  }
+
   const internals: A2UIEngineInternals = {
-    readBindingPath: bindingRules.readBindingPath,
+    readBindingPath,
     tracksCollectionIndices: true,
     getComponentCatalogId: (
       _surface: A2UIRenderingSurface,
       component: A2UIRenderingComponent | undefined,
     ): string | undefined => component?.catalogId,
-    getBindingRules: () => bindingRules,
-    getCatalog: (catalogId: string): A2UIRegisteredCatalog | undefined =>
+    getBindingRules: (_catalogId, surface) =>
+      createBindingRules(createInvoker(surface.catalogId, false)),
+    getCatalog: (catalogId: string): A2UIRenderingCatalog | undefined =>
       catalogs.get(catalogId),
     getSurfaceError: (surfaceId: string): A2UIRendererError | undefined =>
       surfaceErrors.get(surfaceId),
@@ -452,7 +516,7 @@ export function createA2UIEngine(options: EngineOptions) {
         );
         return;
       }
-      let message: ActionMessage;
+      let message: ActionMessage | undefined;
       try {
         message = resolveAction(action, {
           surfaceId,
@@ -460,17 +524,20 @@ export function createA2UIEngine(options: EngineOptions) {
           scopePath,
           dataModel: surface.dataModel,
           collectionIndex,
+          invoke: createInvoker(surface.catalogId, true),
         });
       } catch (cause) {
         reject(
-          "INVALID_MESSAGE",
+          isA2UIFunctionInvocationError(cause)
+            ? "FUNCTION_ERROR"
+            : "INVALID_MESSAGE",
           "A2UI 1.0 action could not be resolved",
           surfaceId,
           cause,
         );
         return;
       }
-      void deliverMessage(surfaceId, message);
+      if (message !== undefined) void deliverMessage(surfaceId, message);
     },
   };
 

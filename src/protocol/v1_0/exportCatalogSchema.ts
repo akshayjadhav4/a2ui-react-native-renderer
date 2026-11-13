@@ -6,37 +6,15 @@ import {
   type CatalogSchemaRules,
 } from "../../catalog/convertCatalogSchema.js";
 import type { ComponentPlacement } from "./validatePlacement.js";
-
-const RETURN_TYPES = [
-  "string",
-  "number",
-  "boolean",
-  "array",
-  "object",
-  "validationResult",
-  "any",
-  "void",
-] as const;
-const ALLOWED_CALLERS = [
-  "rendererOnly",
-  "agentOnly",
-  "rendererOrAgent",
-] as const;
+import {
+  validateFunctionDefinition,
+  type FunctionDefinition,
+} from "./functions.js";
 const IDENTIFIER = /^[\p{XID_Start}_][\p{XID_Continue}]*$/u;
 
 interface ComponentDefinition extends ComponentPlacement {
   readonly schema: z.AnyZodObject;
   readonly presenter?: (...args: never[]) => unknown;
-  readonly description?: string;
-}
-
-interface FunctionDefinition {
-  readonly name: string;
-  readonly args: z.AnyZodObject;
-  readonly execute?: (...args: never[]) => unknown;
-  readonly returnType: (typeof RETURN_TYPES)[number];
-  readonly allowedCallers?: (typeof ALLOWED_CALLERS)[number];
-  readonly requiresUserActivation?: boolean;
   readonly description?: string;
 }
 
@@ -153,6 +131,7 @@ function convertComponent(
 }
 
 function convertFunction(definition: FunctionDefinition): A2UIJsonSchema {
+  validateFunctionDefinition(definition);
   const {
     name,
     returnType,
@@ -160,23 +139,6 @@ function convertFunction(definition: FunctionDefinition): A2UIJsonSchema {
     requiresUserActivation,
   } = definition;
   const path = `functions.${name}`;
-  validateIdentifier(name, path);
-  if (!RETURN_TYPES.includes(returnType)) {
-    throw new TypeError(`Invalid A2UI return type at ${path}.returnType`);
-  }
-  if (!ALLOWED_CALLERS.includes(allowedCallers)) {
-    throw new TypeError(`Invalid A2UI caller policy at ${path}.allowedCallers`);
-  }
-  if (
-    requiresUserActivation !== undefined &&
-    (typeof requiresUserActivation !== "boolean" ||
-      (requiresUserActivation && allowedCallers !== "rendererOnly"))
-  ) {
-    throw new TypeError(
-      `Invalid A2UI activation policy at ${path}.requiresUserActivation`,
-    );
-  }
-
   const args = convertCatalogObjectSchema(
     definition.args,
     `${path}.args`,

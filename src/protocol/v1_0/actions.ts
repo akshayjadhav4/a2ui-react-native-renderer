@@ -2,29 +2,35 @@ import { z } from "zod";
 import { markA2UISchema } from "../schemaMarker.js";
 import { cloneJson } from "./json.js";
 import {
+  CallSchema,
   DynamicStringSchema,
   resolveExpression,
   validateDynamicValue,
 } from "./bindings.js";
+import type { InvokeFunction } from "./functions.js";
 
 export const ActionSchema = markA2UISchema(
   z
-    .object({
-      event: z
+    .union([
+      z
         .object({
-          name: z.string(),
-          userMessage: DynamicStringSchema.optional(),
-          context: z
-            .custom<Record<string, unknown>>((value) => {
-              if (typeof value !== "object" || value === null) return false;
-              const prototype: unknown = Object.getPrototypeOf(value);
-              return prototype === Object.prototype || prototype === null;
+          event: z
+            .object({
+              name: z.string(),
+              userMessage: DynamicStringSchema.optional(),
+              context: z
+                .custom<Record<string, unknown>>((value) => {
+                  if (typeof value !== "object" || value === null) return false;
+                  const prototype: unknown = Object.getPrototypeOf(value);
+                  return prototype === Object.prototype || prototype === null;
+                })
+                .optional(),
             })
-            .optional(),
+            .strict(),
         })
         .strict(),
-    })
-    .strict()
+      z.object({ functionCall: CallSchema }).strict(),
+    ])
     .describe("A2UI:Action"),
   "Action",
   "1.0",
@@ -46,7 +52,12 @@ export interface ActionMessage {
 
 export function validateAction(value: unknown): void {
   if (value === undefined) return;
-  const { event } = ActionSchema.parse(value);
+  const action = ActionSchema.parse(value);
+  if ("functionCall" in action) {
+    validateDynamicValue(action.functionCall);
+    return;
+  }
+  const { event } = action;
   validateDynamicValue(event.userMessage);
   for (const expression of Object.values(event.context ?? {})) {
     validateDynamicValue(expression);
@@ -61,17 +72,24 @@ export function resolveAction(
     readonly scopePath: string;
     readonly dataModel: unknown;
     readonly collectionIndex?: number | undefined;
+    readonly invoke: InvokeFunction;
   },
-): ActionMessage {
-  const { event } = ActionSchema.parse(action);
+): ActionMessage | undefined {
+  const parsed = ActionSchema.parse(action);
   const resolve = (value: unknown): unknown =>
     resolveExpression(
       value,
       input.dataModel,
       input.scopePath,
       input.collectionIndex,
+      input.invoke,
     );
 
+  if ("functionCall" in parsed) {
+    resolve(parsed.functionCall);
+    return undefined;
+  }
+  const { event } = parsed;
   const userMessage = resolve(event.userMessage);
   if (userMessage !== undefined && typeof userMessage !== "string") {
     throw new TypeError("A2UI action userMessage must resolve to a string");

@@ -16,14 +16,12 @@ import type {
 } from "../catalog/types.js";
 import {
   getA2UIEngineInternals,
+  type A2UIRenderingCatalog,
   type A2UIRenderingEngine,
   type A2UIEngineInternals,
   type A2UIRenderingSurface,
 } from "../engine/internals.js";
-import type {
-  A2UIComponentSnapshot,
-  A2UIRegisteredCatalog,
-} from "../engine/types.js";
+import type { A2UIComponentSnapshot } from "../engine/types.js";
 import type { A2UIRendererError } from "../errors/types.js";
 import type { A2UISurfaceProps } from "../react/A2UISurface.js";
 import { A2UIErrorBoundary } from "../errors/ErrorBoundary.js";
@@ -331,7 +329,7 @@ function createPresenterError(
 
 function resolvePresenter(
   internals: A2UIEngineInternals,
-  catalog: A2UIRegisteredCatalog | undefined,
+  catalog: A2UIRenderingCatalog | undefined,
   catalogId: string | undefined,
   surface: A2UIRenderingSurface,
   componentId: string,
@@ -423,7 +421,7 @@ function resolvePresenter(
       surface.dataModel,
       scopePath,
       setData,
-      internals.getBindingRules(catalog),
+      internals.getBindingRules(catalog.id, surface),
       createSetter,
       templateIndices === undefined
         ? undefined
