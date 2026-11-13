@@ -29,11 +29,13 @@ import {
   resolveExpression,
 } from "./bindings.js";
 import { createRendererFunctions } from "./rendererFunctions.js";
+import { createAgentFunctions } from "./agentFunctions.js";
 import { isA2UIFunctionInvocationError } from "../../errors/functionInvocation.js";
 import { resolveAction, type Action, type ActionMessage } from "./actions.js";
 import {
   AgentMessageSchema,
   FunctionCallIdMessageSchema,
+  type CallAgentFunctionMessage,
   type FunctionEnvelopeErrorMessage,
   type RendererFunctionResponseMessage,
 } from "./wireSchemas.js";
@@ -57,6 +59,7 @@ import {
 
 type RendererMessage =
   | ActionMessage
+  | CallAgentFunctionMessage
   | RendererFunctionResponseMessage
   | FunctionEnvelopeErrorMessage
   | {
@@ -134,6 +137,25 @@ export function createA2UIEngine(options: EngineOptions) {
   });
   const { createInvoker, answerRendererFunction, supportedCatalogIds } =
     rendererFunctions;
+
+  const agentFunctions = createAgentFunctions({
+    getSurface: (surfaceId) => surfaces.get(surfaceId),
+    async deliverMessage(message) {
+      if (options.onRendererMessage === undefined) {
+        throw new TypeError("A2UI agent calls require onRendererMessage");
+      }
+      await options.onRendererMessage(message);
+    },
+    onSettled(surfaceId) {
+      const current = surfaces.get(surfaceId);
+      if (current === undefined) return;
+      surfaces.set(
+        surfaceId,
+        Object.freeze({ ...current, revision: current.revision + 1 }),
+      );
+      notify(surfaceId);
+    },
+  });
 
   const { resolveCatalog, validateGraph } = createSurfaceGraphValidator(
     catalogs,
@@ -319,8 +341,12 @@ export function createA2UIEngine(options: EngineOptions) {
       _surface: A2UIRenderingSurface,
       component: A2UIRenderingComponent | undefined,
     ): string | undefined => component?.catalogId,
-    getBindingRules: (_catalogId, surface) =>
-      createBindingRules(createInvoker(surface.catalogId, "binding")),
+    getBindingRules: (_catalogId, surface, component) =>
+      createBindingRules((scopePath) =>
+        createInvoker(surface.catalogId, "binding", (...args) =>
+          agentFunctions.invoke(surface, component, scopePath, ...args),
+        ),
+      ),
     resolveAccessibility(
       surface,
       component,
@@ -466,6 +492,10 @@ export function createA2UIEngine(options: EngineOptions) {
         return;
       }
       const message = parsed.data;
+      if ("agentFunctionResponse" in message) {
+        agentFunctions.acceptResponse(message.agentFunctionResponse);
+        return;
+      }
       if ("callRendererFunction" in message) {
         void answerRendererFunction(message.callRendererFunction);
         return;
@@ -482,6 +512,7 @@ export function createA2UIEngine(options: EngineOptions) {
       if ("deleteSurface" in message) {
         const { surfaceId } = message.deleteSurface;
         if (surfaces.delete(surfaceId)) {
+          agentFunctions.deleteSurface(surfaceId);
           surfaceErrors.delete(surfaceId);
           notify(surfaceId);
         }
@@ -536,6 +567,7 @@ export function createA2UIEngine(options: EngineOptions) {
       surfaces.clear();
       usedSurfaceIds.clear();
       rendererFunctions.dispose();
+      agentFunctions.dispose();
       surfaceErrors.clear();
       listeners.clear();
     },

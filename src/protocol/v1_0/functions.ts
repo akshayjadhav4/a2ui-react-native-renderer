@@ -98,9 +98,24 @@ export function prepareFunction(
   resolveArgument: (argument: unknown) => unknown,
   context: FunctionContext,
 ): () => unknown {
+  const { name, execute } = definition;
+  validateFunctionCaller(definition, context);
+  if (execute === undefined) {
+    throw new InvalidFunctionCallError(
+      name,
+      "A2UI function has no local implementation",
+    );
+  }
+  const args = resolveFunctionArgs(definition, call, resolveArgument);
+  return () => execute(args as never);
+}
+
+export function validateFunctionCaller(
+  definition: FunctionDefinition,
+  context: FunctionContext,
+): void {
   const {
     name,
-    execute,
     allowedCallers = "rendererOnly",
     requiresUserActivation,
   } = definition;
@@ -115,30 +130,29 @@ export function prepareFunction(
       "A2UI function is not allowed in this context",
     );
   }
-  if (execute === undefined) {
-    throw new InvalidFunctionCallError(
-      name,
-      "A2UI function has no local implementation",
-    );
-  }
+}
 
+export function resolveFunctionArgs(
+  definition: FunctionDefinition,
+  call: FunctionCall,
+  resolveArgument: (argument: unknown) => unknown,
+): Record<string, unknown> {
   const args = Object.fromEntries(
     Object.entries(call.args ?? {}).map(([key, value]) => [
       key,
       resolveArgument(value),
     ]),
   );
-  let parsedArgs: unknown;
   try {
-    parsedArgs = definition.args.parse(args);
+    const parsed: Record<string, unknown> = definition.args.parse(args);
+    return parsed;
   } catch (cause) {
     throw new InvalidFunctionCallError(
-      name,
+      definition.name,
       "Invalid A2UI function arguments",
       cause,
     );
   }
-  return () => execute(parsedArgs as never);
 }
 
 export function executeFunction(

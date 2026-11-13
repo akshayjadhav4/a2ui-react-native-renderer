@@ -83,14 +83,24 @@ export function createRendererFunctions(
   function createInvoker(
     defaultCatalogId: string | undefined,
     context: FunctionContext,
+    invokeRemote?: (
+      catalogId: string,
+      definition: FunctionDefinition,
+      ...args: Parameters<InvokeFunction>
+    ) => unknown,
   ): InvokeFunction {
-    return (call, resolveArgument) =>
-      executeFunction(
-        getFunctionDefinition(call, defaultCatalogId),
-        call,
-        resolveArgument,
-        context,
-      );
+    return (call, resolveArgument) => {
+      const definition = getFunctionDefinition(call, defaultCatalogId);
+      const catalogId = call.catalogId ?? defaultCatalogId;
+      if (
+        catalogId !== undefined &&
+        definition.execute === undefined &&
+        invokeRemote !== undefined
+      ) {
+        return invokeRemote(catalogId, definition, call, resolveArgument);
+      }
+      return executeFunction(definition, call, resolveArgument, context);
+    };
   }
 
   async function answerRendererFunction({

@@ -50,6 +50,7 @@ export interface A2UIEngineInternals {
   getBindingRules(
     catalogId: string,
     surface: A2UIRenderingSurface,
+    component: A2UIRenderingComponent,
   ): A2UIPropBindingRules;
   resolveValidation?(
     surface: A2UIRenderingSurface,

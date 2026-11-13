@@ -80,7 +80,7 @@ export function resolveExpression(
 }
 
 export function createBindingRules(
-  invoke: InvokeFunction,
+  createInvoker: (scopePath: string) => InvokeFunction,
 ): A2UIPropBindingRules {
   return {
     readBindingPath,
@@ -96,7 +96,7 @@ export function createBindingRules(
         dataModel,
         scopePath,
         collectionIndex,
-        invoke,
+        createInvoker(scopePath),
       );
       if (
         resolved !== undefined &&

@@ -102,10 +102,41 @@ export const CallRendererFunctionMessageSchema = z
   })
   .strict();
 
+const FunctionResponseIdSchema = z.object({ functionCallId: z.string() });
+const AgentFunctionResponseMessageSchema = z
+  .object({
+    version: VersionSchema,
+    agentFunctionResponse: z.union([
+      FunctionResponseIdSchema.extend({ value: UpdateValueSchema }).strict(),
+      FunctionResponseIdSchema.extend({
+        error: z.object({ code: z.string(), message: z.string() }).strict(),
+      }).strict(),
+    ]),
+  })
+  .strict();
+
 export const AgentMessageSchema = z.union([
   SurfaceMessageSchema,
   CallRendererFunctionMessageSchema,
+  AgentFunctionResponseMessageSchema,
 ]);
+
+export type AgentFunctionResponse = z.infer<
+  typeof AgentFunctionResponseMessageSchema
+>["agentFunctionResponse"];
+
+export interface CallAgentFunctionMessage {
+  readonly version: "1.0";
+  readonly callAgentFunction: {
+    readonly surfaceId: string;
+    readonly functionCallId: string;
+    readonly callFunction: {
+      readonly "@call": string;
+      readonly catalogId: string;
+      readonly args: Readonly<WireObject>;
+    };
+  };
+}
 
 export type CallRendererFunction = z.infer<
   typeof CallRendererFunctionMessageSchema

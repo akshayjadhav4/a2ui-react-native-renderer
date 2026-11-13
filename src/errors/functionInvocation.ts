@@ -8,6 +8,12 @@ export class A2UIFunctionInvocationError extends Error {
   }
 }
 
+export class A2UIPendingFunctionCall extends Error {
+  constructor(readonly start: () => Promise<void>) {
+    super("A2UI function response is pending");
+  }
+}
+
 export function isA2UIFunctionInvocationError(
   value: unknown,
 ): value is A2UIFunctionInvocationError {

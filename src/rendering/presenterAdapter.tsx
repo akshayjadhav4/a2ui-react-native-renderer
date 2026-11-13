@@ -34,7 +34,10 @@ import {
 } from "../errors/DevelopmentFallback.js";
 import { readDataPointer } from "../protocol/dataPointer.js";
 import { matchesA2UIDynamicKind } from "../catalog/schemaBehavior.js";
-import { isA2UIFunctionInvocationError } from "../errors/functionInvocation.js";
+import {
+  A2UIPendingFunctionCall,
+  isA2UIFunctionInvocationError,
+} from "../errors/functionInvocation.js";
 import {
   resolvePresenterProps,
   type A2UIDataSetter,
@@ -64,6 +67,7 @@ interface ResolvedPresenter {
 
 type PresenterResolution =
   | { readonly success: true; readonly value: ResolvedPresenter }
+  | { readonly success: false; readonly pending: A2UIPendingFunctionCall }
   | { readonly success: false; readonly error: A2UIRendererError };
 
 interface PresenterHostProps {
@@ -226,8 +230,12 @@ export function A2UIComponentNode({
     ],
   );
   useEffect(() => {
-    if (resolution !== null && !resolution.success)
+    if (resolution === null || resolution.success) return;
+    if ("pending" in resolution) {
+      void resolution.pending.start();
+    } else {
       internals.reportError(resolution.error);
+    }
   }, [internals, resolution]);
 
   // Batched deletion/recreation can repeat a revision with a new component.
@@ -277,7 +285,7 @@ export function A2UIComponentNode({
   );
 
   if (surface === undefined) return null;
-  if (resolution === null)
+  if (resolution === null || "pending" in resolution)
     return (
       renderPending?.({ surfaceId, componentId, kind: "component" }) ?? null
     );
@@ -435,7 +443,7 @@ function resolvePresenter(
       surface.dataModel,
       scopePath,
       setData,
-      internals.getBindingRules(catalog.id, surface),
+      internals.getBindingRules(catalog.id, surface, component),
       createSetter,
       templateIndices === undefined
         ? undefined
@@ -477,6 +485,9 @@ function resolvePresenter(
       },
     };
   } catch (cause) {
+    if (cause instanceof A2UIPendingFunctionCall) {
+      return { success: false, pending: cause };
+    }
     const functionError = isA2UIFunctionInvocationError(cause);
     return failure({
       code: functionError ? "FUNCTION_ERROR" : "BINDING_ERROR",
