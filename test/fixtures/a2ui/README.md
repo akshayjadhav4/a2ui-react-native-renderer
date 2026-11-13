@@ -31,3 +31,16 @@ SHA-256 checksums:
 The common-type and catalog fixtures are byte-identical across these two
 versions; the server-to-client schema files differ. Compatibility is checked
 by the protocol and catalog-schema tests against these pinned fixtures.
+
+## A2UI 1.0 message fixtures
+
+The files below retain the upstream filenames, schema IDs, and exact bytes from
+[`58379ad4c7b23289992acea44e99126374e41063`](https://github.com/a2ui-project/a2ui/tree/58379ad4c7b23289992acea44e99126374e41063/specification/v1_0/json).
+The wire-contract test supplies an app-owned catalog at the schema's local
+`catalog.json` reference.
+
+| Local file                    | SHA-256                                                            |
+| ----------------------------- | ------------------------------------------------------------------ |
+| `v1_0/agent_to_renderer.json` | `2f575f783fdda0e4d175fe5d331661655e4a4901613262322792dae7e823761d` |
+| `v1_0/common_types.json`      | `c4e78305be1de73eecb37f8179ba169730250611703683af291b18135a6430dc` |
+| `v1_0/renderer_to_agent.json` | `58ecde02101f0f37566b5e238dc6ef6af628c3ff312fce0e17ab7670b7215465` |
