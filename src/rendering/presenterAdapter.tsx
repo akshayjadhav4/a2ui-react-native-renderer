@@ -13,12 +13,14 @@ import type {
   A2UIPresenter,
   A2UIPresenterProps,
 } from "../catalog/types.js";
-import { getA2UIEngineInternals } from "../engine/internals.js";
+import {
+  getA2UIEngineInternals,
+  type A2UIRenderingEngine,
+  type A2UIRenderingSurface,
+} from "../engine/internals.js";
 import type {
   A2UIComponentSnapshot,
-  A2UIEngine,
   A2UIRegisteredCatalog,
-  A2UISurfaceSnapshot,
 } from "../engine/types.js";
 import type { A2UIRendererError } from "../errors/types.js";
 import type { A2UISurfaceProps } from "../react/A2UISurface.js";
@@ -39,7 +41,7 @@ import {
 import { equalPresenterValues } from "./equalPresenterValues.js";
 
 export interface A2UIComponentNodeProps {
-  readonly engine: A2UIEngine;
+  readonly engine: A2UIRenderingEngine;
   readonly surfaceId: string;
   readonly componentId: string;
   readonly scopePath: string;
@@ -107,7 +109,11 @@ export function A2UIComponentNode({
     Object.prototype.hasOwnProperty.call(surface.components, componentId)
       ? surface.components[componentId]
       : undefined;
-  const catalogId = surface?.catalogId;
+  const catalogId =
+    surface?.version === "1.0"
+      ? surface.components[componentId]?.catalogId
+      : surface?.catalogId;
+  const theme = surface?.version === "1.0" ? undefined : surface?.theme;
   const isPending =
     sourceComponent === undefined &&
     (surface?.pendingComponentIds.includes(componentId) ?? false);
@@ -184,7 +190,10 @@ export function A2UIComponentNode({
       surface === undefined || isPending
         ? null
         : resolvePresenter(
-            internals.getCatalog(surface.catalogId),
+            catalogId === undefined
+              ? undefined
+              : internals.getCatalog(catalogId),
+            catalogId,
             surface,
             componentId,
             scopePath,
@@ -193,6 +202,7 @@ export function A2UIComponentNode({
           ),
     [
       surface,
+      catalogId,
       isPending,
       internals,
       componentId,
@@ -247,7 +257,8 @@ export function A2UIComponentNode({
     A2UIErrorBoundary,
     {
       resetKey,
-      createError: (cause) => createPresenterError(surface, componentId, cause),
+      createError: (cause) =>
+        createPresenterError(surface, catalogId, componentId, cause),
       reportError: (error) => {
         internals.reportError(error);
       },
@@ -261,7 +272,7 @@ export function A2UIComponentNode({
         props: resolution.value.props,
         surfaceId,
         componentId,
-        ...(surface.theme === undefined ? {} : { theme: surface.theme }),
+        ...(theme === undefined ? {} : { theme }),
         scope: {
           path: scopePath,
           value: readDataPointer(surface.dataModel, scopePath),
@@ -274,7 +285,8 @@ export function A2UIComponentNode({
 }
 
 function createPresenterError(
-  surface: A2UISurfaceSnapshot,
+  surface: A2UIRenderingSurface,
+  catalogId: string | undefined,
   componentId: string,
   cause: unknown,
 ): A2UIRendererError {
@@ -283,7 +295,7 @@ function createPresenterError(
     message: `A2UI component "${componentId}" presenter failed to render`,
     severity: "error",
     surfaceId: surface.surfaceId,
-    catalogId: surface.catalogId,
+    ...(catalogId === undefined ? {} : { catalogId }),
     componentId,
     cause,
   };
@@ -291,7 +303,8 @@ function createPresenterError(
 
 function resolvePresenter(
   catalog: A2UIRegisteredCatalog | undefined,
-  surface: A2UISurfaceSnapshot,
+  catalogId: string | undefined,
+  surface: A2UIRenderingSurface,
   componentId: string,
   scopePath: string,
   setData: A2UIDataSetter,
@@ -300,10 +313,13 @@ function resolvePresenter(
   if (catalog === undefined) {
     return failure({
       code: "UNKNOWN_CATALOG",
-      message: `A2UI catalog "${surface.catalogId}" is not registered`,
+      message:
+        catalogId === undefined
+          ? "A2UI component has no catalog"
+          : `A2UI catalog "${catalogId}" is not registered`,
       severity: "error",
       surfaceId: surface.surfaceId,
-      catalogId: surface.catalogId,
+      ...(catalogId === undefined ? {} : { catalogId }),
     });
   }
 
@@ -319,7 +335,7 @@ function resolvePresenter(
       message: `A2UI component "${componentId}" does not exist`,
       severity: "error",
       surfaceId: surface.surfaceId,
-      catalogId: surface.catalogId,
+      catalogId: catalog.id,
       componentId,
     });
   }
@@ -336,7 +352,7 @@ function resolvePresenter(
       message: `A2UI component type "${component.type}" is not registered`,
       severity: "error",
       surfaceId: surface.surfaceId,
-      catalogId: surface.catalogId,
+      catalogId: catalog.id,
       componentId,
     });
   }
@@ -348,7 +364,7 @@ function resolvePresenter(
       message: `A2UI component "${componentId}" has invalid properties`,
       severity: "error",
       surfaceId: surface.surfaceId,
-      catalogId: surface.catalogId,
+      catalogId: catalog.id,
       componentId,
       path: zodIssuePath(parsed.error.issues[0]?.path),
       cause: parsed.error,
@@ -361,7 +377,7 @@ function resolvePresenter(
       message: `A2UI component type "${component.type}" has no presenter`,
       severity: "error",
       surfaceId: surface.surfaceId,
-      catalogId: surface.catalogId,
+      catalogId: catalog.id,
       componentId,
     });
   }
@@ -373,15 +389,18 @@ function resolvePresenter(
         presenter: definition.presenter as A2UIPresenter<
           Record<string, unknown>
         >,
-        props: resolvePresenterProps(
-          definition.schema,
-          parsed.data,
-          surface.dataModel,
-          scopePath,
-          setData,
-          catalog.functions,
-          createSetter,
-        ),
+        props:
+          surface.version === "1.0"
+            ? parsed.data
+            : resolvePresenterProps(
+                definition.schema,
+                parsed.data,
+                surface.dataModel,
+                scopePath,
+                setData,
+                catalog.functions,
+                createSetter,
+              ),
       },
     };
   } catch (cause) {
@@ -393,7 +412,7 @@ function resolvePresenter(
         : `A2UI component "${componentId}" has an invalid binding`,
       severity: "error",
       surfaceId: surface.surfaceId,
-      catalogId: surface.catalogId,
+      catalogId: catalog.id,
       componentId,
       cause,
     });

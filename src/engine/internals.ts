@@ -1,6 +1,31 @@
 import type { A2UIComponentAction } from "../catalog/types.js";
 import type { A2UIRendererError } from "../errors/types.js";
-import type { A2UIEngine, A2UIRegisteredCatalog } from "./types.js";
+import type {
+  A2UIComponentSnapshot,
+  A2UIEngine,
+  A2UIRegisteredCatalog,
+  A2UISurfaceSnapshot,
+} from "./types.js";
+
+export interface A2UIV1SurfaceSnapshot extends Omit<
+  A2UISurfaceSnapshot,
+  "version" | "theme" | "catalogId" | "components"
+> {
+  readonly version: "1.0";
+  readonly catalogId?: string;
+  readonly components: Readonly<
+    Record<string, A2UIComponentSnapshot & { readonly catalogId: string }>
+  >;
+}
+
+export type A2UIRenderingSurface = A2UISurfaceSnapshot | A2UIV1SurfaceSnapshot;
+
+export interface A2UIRenderingEngine extends Pick<
+  A2UIEngine,
+  "subscribeSurface"
+> {
+  getSurface(surfaceId: string): A2UIRenderingSurface | undefined;
+}
 
 export const A2UI_ENGINE_INTERNALS = Symbol("A2UI_ENGINE_INTERNALS");
 
@@ -22,9 +47,11 @@ export type A2UIEngineWithInternals = A2UIEngine & {
 };
 
 export function getA2UIEngineInternals(
-  engine: A2UIEngine,
+  engine: A2UIRenderingEngine,
 ): A2UIEngineInternals {
-  const candidate = engine as Partial<A2UIEngineWithInternals>;
+  const candidate = engine as Partial<
+    Pick<A2UIEngineWithInternals, typeof A2UI_ENGINE_INTERNALS>
+  >;
   const internals = candidate[A2UI_ENGINE_INTERNALS];
 
   if (internals === undefined) {
