@@ -30,7 +30,18 @@ export interface A2UIPropBindingRules {
     behavior: Extract<A2UISchemaBehavior, { type: "DYNAMIC" }>,
     dataModel: unknown,
     scopePath: string,
+    collectionIndex?: number,
   ) => unknown;
+}
+
+interface PropResolutionContext {
+  readonly dataModel: unknown;
+  readonly scopePath: string;
+  readonly createSetter: A2UISetterFactory;
+  readonly bindings: A2UIPropBindingRules;
+  readonly collectionIndex?: number | undefined;
+  readonly onTemplateChild?:
+    ((child: A2UIResolvedChild, index: number) => void) | undefined;
 }
 
 export function resolvePresenterProps(
@@ -41,6 +52,10 @@ export function resolvePresenterProps(
   setData: A2UIDataSetter,
   bindings: A2UIPropBindingRules,
   setterFactory?: A2UISetterFactory,
+  collection?: Pick<
+    PropResolutionContext,
+    "collectionIndex" | "onTemplateChild"
+  >,
 ): Readonly<Record<string, unknown>> {
   const behavior = inspectA2UISchemaBehavior(schema);
   if (behavior.type !== "OBJECT") {
@@ -51,13 +66,17 @@ export function resolvePresenterProps(
     resolveObject(
       rawProps,
       behavior,
-      dataModel,
-      scopePath,
-      setterFactory ??
-        ((binding) => (value) => {
-          setData({ ...binding, value });
-        }),
-      bindings,
+      {
+        dataModel,
+        scopePath,
+        createSetter:
+          setterFactory ??
+          ((binding) => (value) => {
+            setData({ ...binding, value });
+          }),
+        bindings,
+        ...collection,
+      },
       [],
     ),
   );
@@ -66,51 +85,34 @@ export function resolvePresenterProps(
 function resolveValue(
   value: unknown,
   behavior: A2UISchemaBehavior,
-  dataModel: unknown,
-  scopePath: string,
-  createSetter: A2UISetterFactory,
-  bindings: A2UIPropBindingRules,
+  context: PropResolutionContext,
   propertyPath: readonly (string | number)[],
 ): unknown {
   switch (behavior.type) {
     case "DYNAMIC":
-      return bindings.resolveDynamicValue(
+      return context.bindings.resolveDynamicValue(
         value,
         behavior,
-        dataModel,
-        scopePath,
+        context.dataModel,
+        context.scopePath,
+        context.collectionIndex,
       );
     case "STRUCTURAL":
-      return resolveChildren(value, dataModel, scopePath);
+      return resolveChildren(value, context);
     case "ARRAY":
       return Array.isArray(value)
         ? Object.freeze(
             value.map((item, index) =>
-              resolveValue(
-                item,
-                behavior.element,
-                dataModel,
-                scopePath,
-                createSetter,
-                bindings,
-                [...propertyPath, index],
-              ),
+              resolveValue(item, behavior.element, context, [
+                ...propertyPath,
+                index,
+              ]),
             ),
           )
         : value;
     case "OBJECT":
       return isRecord(value)
-        ? Object.freeze(
-            resolveObject(
-              value,
-              behavior,
-              dataModel,
-              scopePath,
-              createSetter,
-              bindings,
-              propertyPath,
-            ),
-          )
+        ? Object.freeze(resolveObject(value, behavior, context, propertyPath))
         : value;
     case "ACTION":
     case "COMPONENT_ID":
@@ -123,10 +125,7 @@ function resolveValue(
 function resolveObject(
   value: Readonly<Record<string, unknown>>,
   behavior: Extract<A2UISchemaBehavior, { type: "OBJECT" }>,
-  dataModel: unknown,
-  scopePath: string,
-  createSetter: A2UISetterFactory,
-  bindings: A2UIPropBindingRules,
+  context: PropResolutionContext,
   propertyPath: readonly (string | number)[],
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
@@ -135,10 +134,7 @@ function resolveObject(
     const resolved = resolveValue(
       rawValue,
       behavior.shape[key] ?? { type: "STATIC" },
-      dataModel,
-      scopePath,
-      createSetter,
-      bindings,
+      context,
       [...propertyPath, key],
     );
     Object.defineProperty(result, key, {
@@ -152,12 +148,12 @@ function resolveObject(
   for (const [key, childBehavior] of Object.entries(behavior.shape)) {
     if (childBehavior.type !== "DYNAMIC") continue;
     const rawValue = value[key];
-    const bindingPath = bindings.readBindingPath(rawValue);
+    const bindingPath = context.bindings.readBindingPath(rawValue);
     if (bindingPath === undefined) continue;
 
     const setterName = `set${key.charAt(0).toUpperCase()}${key.slice(1)}`;
-    result[setterName] = createSetter({
-      path: resolveBindingPath(scopePath, bindingPath),
+    result[setterName] = context.createSetter({
+      path: resolveBindingPath(context.scopePath, bindingPath),
       bindingPath,
       propertyPath: [...propertyPath, key],
       behavior: childBehavior,
@@ -169,8 +165,7 @@ function resolveObject(
 
 function resolveChildren(
   value: unknown,
-  dataModel: unknown,
-  scopePath: string,
+  { dataModel, scopePath, onTemplateChild }: PropResolutionContext,
 ): readonly A2UIResolvedChild[] {
   if (Array.isArray(value)) {
     return Object.freeze(
@@ -186,12 +181,14 @@ function resolveChildren(
   }
 
   if (isStructuralBinding(value)) {
-    return resolveStructuralChildren(
+    const children = resolveStructuralChildren(
       dataModel,
       scopePath,
       value.componentId,
       value.path,
     );
+    children.forEach((child, index) => onTemplateChild?.(child, index));
+    return children;
   }
 
   return Object.freeze([]);

@@ -53,6 +53,7 @@ export interface A2UIComponentNodeProps {
   readonly surfaceId: string;
   readonly componentId: string;
   readonly scopePath: string;
+  readonly collectionIndex?: number | undefined;
   readonly recovery: A2UIRecoveryConfig;
   readonly renderPending?: NonNullable<A2UISurfaceProps["renderPending"]>;
 }
@@ -60,6 +61,7 @@ export interface A2UIComponentNodeProps {
 interface ResolvedPresenter {
   readonly presenter: A2UIPresenter<Record<string, unknown>>;
   readonly props: Record<string, unknown>;
+  readonly templateIndices?: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }
 
 type PresenterResolution =
@@ -99,6 +101,7 @@ export function A2UIComponentNode({
   surfaceId,
   componentId,
   scopePath,
+  collectionIndex,
   recovery,
   renderPending,
 }: A2UIComponentNodeProps): ReactNode {
@@ -208,6 +211,7 @@ export function A2UIComponentNode({
             surface,
             componentId,
             scopePath,
+            collectionIndex,
             setData,
             createSetter,
           ),
@@ -218,6 +222,7 @@ export function A2UIComponentNode({
       internals,
       componentId,
       scopePath,
+      collectionIndex,
       setData,
       createSetter,
     ],
@@ -233,6 +238,9 @@ export function A2UIComponentNode({
     [surface?.revision, sourceComponent, scopePath],
   );
 
+  const templateIndices = resolution?.success
+    ? resolution.value.templateIndices
+    : undefined;
   const renderChild = useCallback(
     (childId: string, childScopePath = scopePath): ReactNode =>
       createElement(A2UIComponentNode, {
@@ -241,10 +249,20 @@ export function A2UIComponentNode({
         surfaceId,
         componentId: childId,
         scopePath: childScopePath,
+        collectionIndex:
+          templateIndices?.get(childId)?.get(childScopePath) ?? collectionIndex,
         recovery,
         ...(renderPending === undefined ? {} : { renderPending }),
       }),
-    [engine, surfaceId, scopePath, recovery, renderPending],
+    [
+      engine,
+      surfaceId,
+      scopePath,
+      collectionIndex,
+      templateIndices,
+      recovery,
+      renderPending,
+    ],
   );
   const dispatch = useCallback(
     (action: A2UIComponentAction): void => {
@@ -318,6 +336,7 @@ function resolvePresenter(
   surface: A2UIRenderingSurface,
   componentId: string,
   scopePath: string,
+  collectionIndex: number | undefined,
   setData: A2UIDataSetter,
   createSetter: A2UISetterFactory,
 ): PresenterResolution {
@@ -394,32 +413,47 @@ function resolvePresenter(
   }
 
   try {
+    const templateIndices =
+      surface.version === "1.0"
+        ? new Map<string, Map<string, number>>()
+        : undefined;
+    const props =
+      templateIndices === undefined
+        ? resolveLegacyProps(
+            definition.schema,
+            parsed.data,
+            surface.dataModel,
+            scopePath,
+            setData,
+            catalog.functions,
+            createSetter,
+          )
+        : resolvePresenterProps(
+            definition.schema,
+            parsed.data,
+            surface.dataModel,
+            scopePath,
+            setData,
+            v1PropBindings,
+            createSetter,
+            {
+              collectionIndex,
+              onTemplateChild({ id, basePath }, index) {
+                const indices =
+                  templateIndices.get(id) ?? new Map<string, number>();
+                indices.set(basePath, index);
+                templateIndices.set(id, indices);
+              },
+            },
+          );
     return {
       success: true,
       value: {
         presenter: definition.presenter as A2UIPresenter<
           Record<string, unknown>
         >,
-        props:
-          surface.version === "1.0"
-            ? resolvePresenterProps(
-                definition.schema,
-                parsed.data,
-                surface.dataModel,
-                scopePath,
-                setData,
-                v1PropBindings,
-                createSetter,
-              )
-            : resolveLegacyProps(
-                definition.schema,
-                parsed.data,
-                surface.dataModel,
-                scopePath,
-                setData,
-                catalog.functions,
-                createSetter,
-              ),
+        props,
+        ...(templateIndices?.size ? { templateIndices } : {}),
       },
     };
   } catch (cause) {
