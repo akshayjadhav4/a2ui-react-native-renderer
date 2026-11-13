@@ -3,6 +3,7 @@ import { ChecksSchema } from "./checks.js";
 import { AccessibilitySchema } from "./accessibility.js";
 import { isJsonObject } from "./json.js";
 import { MetadataSchema } from "./metadata.js";
+import { FunctionCallSchema } from "./functions.js";
 
 type WireObject = Record<string, unknown>;
 type WireValue =
@@ -87,3 +88,47 @@ export const SurfaceMessageSchema = z.union([
   UpdateDataModelMessageSchema,
   DeleteSurfaceMessageSchema,
 ]);
+
+export const CallRendererFunctionMessageSchema = z
+  .object({
+    version: VersionSchema,
+    callRendererFunction: z
+      .object({
+        functionCallId: z.string(),
+        surfaceId: SurfaceIdSchema.optional(),
+        callFunction: FunctionCallSchema.extend({ catalogId: z.string() }),
+      })
+      .strict(),
+  })
+  .strict();
+
+export const AgentMessageSchema = z.union([
+  SurfaceMessageSchema,
+  CallRendererFunctionMessageSchema,
+]);
+
+export type CallRendererFunction = z.infer<
+  typeof CallRendererFunctionMessageSchema
+>["callRendererFunction"];
+
+interface FunctionError {
+  readonly code: "INVALID_FUNCTION_CALL" | "EXECUTION_ERROR";
+  readonly message: string;
+}
+
+export interface RendererFunctionResponseMessage {
+  readonly version: "1.0";
+  readonly rendererFunctionResponse: { readonly functionCallId: string } & (
+    { readonly value: unknown } | { readonly error: FunctionError }
+  );
+}
+
+export interface FunctionEnvelopeErrorMessage {
+  readonly version: "1.0";
+  readonly error: FunctionError & { readonly functionCallId: string };
+}
+
+export const FunctionCallIdMessageSchema = z.object({
+  version: VersionSchema,
+  callRendererFunction: z.object({ functionCallId: z.string() }),
+});

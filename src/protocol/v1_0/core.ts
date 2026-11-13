@@ -36,21 +36,30 @@ import {
 } from "./bindings.js";
 import {
   executeFunction,
+  InvalidFunctionCallError,
+  prepareFunction,
+  prepareFunctionResult,
   validateFunctionDefinition,
+  type FunctionCall,
+  type FunctionContext,
   type FunctionDefinition,
   type InvokeFunction,
 } from "./functions.js";
-import {
-  A2UIFunctionInvocationError,
-  isA2UIFunctionInvocationError,
-} from "../../errors/functionInvocation.js";
+import { isA2UIFunctionInvocationError } from "../../errors/functionInvocation.js";
 import {
   resolveAction,
   validateAction,
   type Action,
   type ActionMessage,
 } from "./actions.js";
-import { SurfaceMessageSchema } from "./wireSchemas.js";
+import {
+  AgentMessageSchema,
+  FunctionCallIdMessageSchema,
+  type CallRendererFunction,
+  type FunctionEnvelopeErrorMessage,
+  type RendererFunctionResponseMessage,
+  type SurfaceMessageSchema,
+} from "./wireSchemas.js";
 import {
   validatePlacement,
   type ComponentPlacement,
@@ -104,6 +113,8 @@ interface RegisteredCatalog extends A2UIRenderingCatalog {
 
 type RendererMessage =
   | ActionMessage
+  | RendererFunctionResponseMessage
+  | FunctionEnvelopeErrorMessage
   | {
       readonly version: "1.0";
       readonly error: Pick<
@@ -159,6 +170,7 @@ export function createA2UIEngine(options: EngineOptions) {
 
   const surfaces = new Map<string, SurfaceSnapshot>();
   const usedSurfaceIds = new Set<string>();
+  const receivedFunctionCallIds = new Set<string>();
   const surfaceErrors = new Map<string, A2UIRendererError>();
   const listeners = new Map<string, Set<() => void>>();
   let errors: readonly A2UIRendererError[] = Object.freeze([]);
@@ -547,30 +559,111 @@ export function createA2UIEngine(options: EngineOptions) {
     };
   }
 
+  function getFunctionDefinition(
+    call: FunctionCall,
+    defaultCatalogId: string | undefined,
+  ): FunctionDefinition {
+    const name = call["@call"];
+    const catalogId = call.catalogId ?? defaultCatalogId;
+    const definition =
+      catalogId === undefined
+        ? undefined
+        : functionsByCatalog.get(catalogId)?.get(name);
+    if (definition === undefined) {
+      throw new InvalidFunctionCallError(
+        name,
+        "A2UI function is not registered in the resolved catalog",
+      );
+    }
+    return definition;
+  }
+
   function createInvoker(
     defaultCatalogId: string | undefined,
-    userActivated: boolean,
+    context: FunctionContext,
   ): InvokeFunction {
-    return (call, resolveArgument) => {
-      const name = call["@call"];
-      const catalogId = call.catalogId ?? defaultCatalogId;
-      const definitions =
-        catalogId === undefined ? undefined : functionsByCatalog.get(catalogId);
-      if (definitions === undefined) {
-        throw new A2UIFunctionInvocationError(
-          name,
-          "A2UI function has no compatible registered catalog",
+    return (call, resolveArgument) =>
+      executeFunction(
+        getFunctionDefinition(call, defaultCatalogId),
+        call,
+        resolveArgument,
+        context,
+      );
+  }
+
+  async function answerRendererFunction({
+    functionCallId,
+    surfaceId,
+    callFunction,
+  }: CallRendererFunction): Promise<void> {
+    if (receivedFunctionCallIds.has(functionCallId)) return;
+    receivedFunctionCallIds.add(functionCallId);
+
+    const surface =
+      surfaceId === undefined ? undefined : surfaces.get(surfaceId);
+    let failure: { cause: unknown } | undefined;
+    let response: RendererFunctionResponseMessage["rendererFunctionResponse"];
+    try {
+      if (surfaceId !== undefined && surface === undefined) {
+        throw new InvalidFunctionCallError(
+          callFunction["@call"],
+          "A2UI function surface does not exist",
         );
       }
-      const definition = definitions.get(name);
-      if (definition === undefined) {
-        throw new A2UIFunctionInvocationError(
-          name,
-          "A2UI function is not registered in the resolved catalog",
-        );
-      }
-      return executeFunction(definition, call, resolveArgument, userActivated);
-    };
+      const definition = getFunctionDefinition(callFunction, undefined);
+      const dataModel = surface === undefined ? {} : surface.dataModel;
+      const invoke = createInvoker(callFunction.catalogId, "agent");
+      const execute = prepareFunction(
+        definition,
+        callFunction,
+        (argument) =>
+          resolveExpression(
+            cloneJson(argument),
+            dataModel,
+            "/",
+            undefined,
+            invoke,
+          ),
+        "agent",
+      );
+      const result = await execute();
+      const value = prepareFunctionResult(result, definition.returnType);
+      response = { functionCallId, value: value === undefined ? null : value };
+    } catch (cause) {
+      failure = { cause };
+      const invalid = cause instanceof InvalidFunctionCallError;
+      response = {
+        functionCallId,
+        error: invalid
+          ? {
+              code: "INVALID_FUNCTION_CALL",
+              message: "A2UI function call was rejected",
+            }
+          : {
+              code: "EXECUTION_ERROR",
+              message: "A2UI function execution failed",
+            },
+      };
+    }
+    if (
+      disposed ||
+      (surfaceId !== undefined &&
+        surface !== undefined &&
+        !surfaces.has(surfaceId))
+    )
+      return;
+    if ("error" in response) {
+      reject(
+        "FUNCTION_ERROR",
+        response.error.message,
+        undefined,
+        failure?.cause,
+      );
+    }
+    await deliverMessage(surfaceId, {
+      version: "1.0",
+      rendererFunctionResponse: response,
+    });
   }
 
   const internals: A2UIEngineInternals = {
@@ -581,7 +674,7 @@ export function createA2UIEngine(options: EngineOptions) {
       component: A2UIRenderingComponent | undefined,
     ): string | undefined => component?.catalogId,
     getBindingRules: (_catalogId, surface) =>
-      createBindingRules(createInvoker(surface.catalogId, false)),
+      createBindingRules(createInvoker(surface.catalogId, "binding")),
     resolveAccessibility(
       surface,
       component,
@@ -590,7 +683,7 @@ export function createA2UIEngine(options: EngineOptions) {
     ): A2UIAccessibility | undefined {
       const attributes = (component as SurfaceComponent).accessibility;
       if (attributes === undefined) return undefined;
-      const invoke = createInvoker(surface.catalogId, false);
+      const invoke = createInvoker(surface.catalogId, "binding");
       return resolveAccessibility(attributes, (expression) =>
         resolveExpression(
           expression,
@@ -609,7 +702,7 @@ export function createA2UIEngine(options: EngineOptions) {
     ): A2UIValidationState | undefined {
       const checks = (component as SurfaceComponent).checks;
       if (checks === undefined) return undefined;
-      const invoke = createInvoker(surface.catalogId, false);
+      const invoke = createInvoker(surface.catalogId, "binding");
       return resolveChecks(checks, (condition) =>
         resolveExpression(
           condition,
@@ -657,7 +750,7 @@ export function createA2UIEngine(options: EngineOptions) {
           scopePath,
           dataModel: surface.dataModel,
           collectionIndex,
-          invoke: createInvoker(surface.catalogId, true),
+          invoke: createInvoker(surface.catalogId, "action"),
           metadata,
         });
       } catch (cause) {
@@ -676,7 +769,7 @@ export function createA2UIEngine(options: EngineOptions) {
   };
 
   async function deliverMessage(
-    surfaceId: string,
+    surfaceId: string | undefined,
     message: RendererMessage,
   ): Promise<void> {
     if (disposed) return;
@@ -696,7 +789,7 @@ export function createA2UIEngine(options: EngineOptions) {
     [A2UI_ENGINE_INTERNALS]: internals,
     applyMessage(input: unknown): void {
       if (disposed) return;
-      const parsed = SurfaceMessageSchema.safeParse(input);
+      const parsed = AgentMessageSchema.safeParse(input);
       if (!parsed.success) {
         const wrongVersion =
           typeof input === "object" &&
@@ -712,9 +805,25 @@ export function createA2UIEngine(options: EngineOptions) {
           undefined,
           parsed.error,
         );
+        const correlated = FunctionCallIdMessageSchema.safeParse(input);
+        if (correlated.success) {
+          const { functionCallId } = correlated.data.callRendererFunction;
+          void deliverMessage(undefined, {
+            version: "1.0",
+            error: {
+              functionCallId,
+              code: "INVALID_FUNCTION_CALL",
+              message: "Malformed A2UI renderer function call",
+            },
+          });
+        }
         return;
       }
       const message = parsed.data;
+      if ("callRendererFunction" in message) {
+        void answerRendererFunction(message.callRendererFunction);
+        return;
+      }
       if ("createSurface" in message) {
         createSurface(message.createSurface);
         return;
@@ -780,6 +889,7 @@ export function createA2UIEngine(options: EngineOptions) {
       disposed = true;
       surfaces.clear();
       usedSurfaceIds.clear();
+      receivedFunctionCallIds.clear();
       surfaceErrors.clear();
       listeners.clear();
     },

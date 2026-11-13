@@ -46,6 +46,9 @@ export type InvokeFunction = (
   call: FunctionCall,
   resolveArgument: (argument: unknown) => unknown,
 ) => unknown;
+export type FunctionContext = "agent" | "action" | "binding";
+
+export class InvalidFunctionCallError extends A2UIFunctionInvocationError {}
 
 export function validateFunctionDefinition(
   definition: FunctionDefinition,
@@ -89,25 +92,31 @@ export function validateFunctionDefinition(
   }
 }
 
-export function executeFunction(
+export function prepareFunction(
   definition: FunctionDefinition,
   call: FunctionCall,
   resolveArgument: (argument: unknown) => unknown,
-  userActivated: boolean,
-): unknown {
-  const { name, execute, returnType, allowedCallers, requiresUserActivation } =
-    definition;
+  context: FunctionContext,
+): () => unknown {
+  const {
+    name,
+    execute,
+    allowedCallers = "rendererOnly",
+    requiresUserActivation,
+  } = definition;
   if (
-    allowedCallers === "agentOnly" ||
-    (requiresUserActivation === true && !userActivated)
+    (context === "agent"
+      ? allowedCallers === "rendererOnly"
+      : allowedCallers === "agentOnly") ||
+    (requiresUserActivation === true && context !== "action")
   ) {
-    throw new A2UIFunctionInvocationError(
+    throw new InvalidFunctionCallError(
       name,
       "A2UI function is not allowed in this context",
     );
   }
   if (execute === undefined) {
-    throw new A2UIFunctionInvocationError(
+    throw new InvalidFunctionCallError(
       name,
       "A2UI function has no local implementation",
     );
@@ -119,25 +128,51 @@ export function executeFunction(
       resolveArgument(value),
     ]),
   );
+  let parsedArgs: unknown;
   try {
-    const parsedArgs = definition.args.parse(args) as never;
-    const result = execute(parsedArgs);
+    parsedArgs = definition.args.parse(args);
+  } catch (cause) {
+    throw new InvalidFunctionCallError(
+      name,
+      "Invalid A2UI function arguments",
+      cause,
+    );
+  }
+  return () => execute(parsedArgs as never);
+}
+
+export function executeFunction(
+  definition: FunctionDefinition,
+  call: FunctionCall,
+  resolveArgument: (argument: unknown) => unknown,
+  context: FunctionContext,
+): unknown {
+  const execute = prepareFunction(definition, call, resolveArgument, context);
+  try {
+    const result = execute();
     if (result instanceof Promise) {
       // The synchronous error below represents this unsupported result.
       void result.catch(() => undefined);
       throw new TypeError("A2UI local functions must return synchronously");
     }
-    if (!matchesReturnType(result, returnType)) {
-      throw new TypeError(`Expected an A2UI ${returnType} result`);
-    }
-    return returnType === "void" ? undefined : cloneJson(result);
+    return prepareFunctionResult(result, definition.returnType);
   } catch (cause) {
     throw new A2UIFunctionInvocationError(
-      name,
+      definition.name,
       "A2UI local function evaluation failed",
       cause,
     );
   }
+}
+
+export function prepareFunctionResult(
+  value: unknown,
+  returnType: FunctionDefinition["returnType"],
+): unknown {
+  if (!matchesReturnType(value, returnType)) {
+    throw new TypeError(`Expected an A2UI ${returnType} result`);
+  }
+  return returnType === "void" ? undefined : cloneJson(value);
 }
 
 function matchesReturnType(
