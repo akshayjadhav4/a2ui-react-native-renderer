@@ -3,9 +3,27 @@ import { z } from "zod";
 import {
   getA2UISchemaMarker,
   isA2UISchemaMarkerUnchanged,
-} from "../protocol/v0_9/marker.js";
+} from "../protocol/schemaMarker.js";
 
 export type A2UIJsonSchema = Record<string, unknown>;
+
+export interface CatalogSchemaRules {
+  readonly reference: (
+    marker: NonNullable<ReturnType<typeof getA2UISchemaMarker>>,
+    path: string,
+  ) => A2UIJsonSchema;
+  readonly validatePropertyName?: (name: string, path: string) => void;
+}
+
+const legacyRules: CatalogSchemaRules = {
+  reference({ name, protocol }, path) {
+    if (protocol !== "0.9") throw unsupported(path);
+    return {
+      $ref: `https://a2ui.org/specification/v0_9/common_types.json#/$defs/${name}`,
+      ...(name === "ComponentId" ? { minLength: 1 } : {}),
+    };
+  },
+};
 
 export function isRequiredCatalogProperty(schema: z.ZodTypeAny): boolean {
   if (schema instanceof z.ZodOptional || schema instanceof z.ZodDefault) {
@@ -20,6 +38,7 @@ export function isRequiredCatalogProperty(schema: z.ZodTypeAny): boolean {
 export function convertCatalogSchema(
   schema: z.ZodTypeAny,
   path: string,
+  rules: CatalogSchemaRules = legacyRules,
 ): A2UIJsonSchema {
   let result: A2UIJsonSchema;
   const underlying = unwrapA2UIWrappers(schema);
@@ -29,25 +48,26 @@ export function convertCatalogSchema(
   }
 
   if (schema instanceof z.ZodOptional) {
-    result = convertCatalogSchema(schema.unwrap() as z.ZodTypeAny, path);
+    result = convertCatalogSchema(schema.unwrap() as z.ZodTypeAny, path, rules);
   } else if (schema instanceof z.ZodNullable) {
     result = {
       anyOf: [
-        convertCatalogSchema(schema.unwrap() as z.ZodTypeAny, path),
+        convertCatalogSchema(schema.unwrap() as z.ZodTypeAny, path, rules),
         { type: "null" },
       ],
     };
   } else if (schema instanceof z.ZodDefault) {
     const value: unknown = schema._def.defaultValue();
     result = {
-      ...convertCatalogSchema(schema.removeDefault() as z.ZodTypeAny, path),
+      ...convertCatalogSchema(
+        schema.removeDefault() as z.ZodTypeAny,
+        path,
+        rules,
+      ),
       default: cloneJsonValue(value, path, new WeakSet()),
     };
   } else if (marker !== undefined) {
-    result = {
-      $ref: `https://a2ui.org/specification/v0_9/common_types.json#/$defs/${marker}`,
-      ...(marker === "ComponentId" ? { minLength: 1 } : {}),
-    };
+    result = rules.reference(marker, path);
   } else if (schema instanceof z.ZodString) {
     result = convertString(schema, path);
   } else if (schema instanceof z.ZodNumber) {
@@ -76,7 +96,11 @@ export function convertCatalogSchema(
     }
     result = {
       type: "array",
-      items: convertCatalogSchema(schema.element as z.ZodTypeAny, `${path}[]`),
+      items: convertCatalogSchema(
+        schema.element as z.ZodTypeAny,
+        `${path}[]`,
+        rules,
+      ),
       ...(schema._def.minLength === null
         ? {}
         : { minItems: schema._def.minLength.value }),
@@ -91,11 +115,11 @@ export function convertCatalogSchema(
           }),
     };
   } else if (schema instanceof z.ZodObject) {
-    result = convertObject(schema as z.AnyZodObject, path);
+    result = convertCatalogObjectSchema(schema as z.AnyZodObject, path, rules);
   } else if (schema instanceof z.ZodUnion) {
     result = {
       anyOf: (schema.options as readonly z.ZodTypeAny[]).map((option) =>
-        convertCatalogSchema(option, path),
+        convertCatalogSchema(option, path, rules),
       ),
     };
   } else {
@@ -103,7 +127,7 @@ export function convertCatalogSchema(
   }
 
   return schema.description === undefined ||
-    (marker !== undefined && schema.description === `A2UI:${marker}`)
+    (marker !== undefined && schema.description === `A2UI:${marker.name}`)
     ? result
     : { ...result, description: schema.description };
 }
@@ -191,20 +215,29 @@ function convertNumber(schema: z.ZodNumber, path: string): A2UIJsonSchema {
   return result;
 }
 
-function convertObject(schema: z.AnyZodObject, path: string): A2UIJsonSchema {
-  if (!(schema._def.catchall instanceof z.ZodNever)) throw unsupported(path);
+export function convertCatalogObjectSchema(
+  schema: z.AnyZodObject,
+  path: string,
+  rules: CatalogSchemaRules,
+) {
+  if (
+    !(schema instanceof z.ZodObject) ||
+    !(schema._def.catchall instanceof z.ZodNever)
+  )
+    throw unsupported(path);
   const shape = schema.shape as Record<string, z.ZodTypeAny>;
   const properties = Object.fromEntries(
-    Object.entries(shape).map(([name, child]) => [
-      name,
-      convertCatalogSchema(child, `${path}.${name}`),
-    ]),
+    Object.entries(shape).map(([name, child]) => {
+      const propertyPath = `${path}.${name}`;
+      rules.validatePropertyName?.(name, propertyPath);
+      return [name, convertCatalogSchema(child, propertyPath, rules)];
+    }),
   );
   const required = Object.entries(shape)
     .filter(([, child]) => isRequiredCatalogProperty(child))
     .map(([name]) => name);
   return {
-    type: "object",
+    type: "object" as const,
     properties,
     ...(required.length === 0 ? {} : { required }),
     ...(schema._def.unknownKeys === "strict"

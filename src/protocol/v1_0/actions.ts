@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { markA2UISchema } from "../schemaMarker.js";
 import { cloneJson } from "./json.js";
 import {
   DynamicStringSchema,
@@ -6,24 +7,28 @@ import {
   validateDynamicValue,
 } from "./bindings.js";
 
-export const ActionSchema = z
-  .object({
-    event: z
-      .object({
-        name: z.string(),
-        userMessage: DynamicStringSchema.optional(),
-        context: z
-          .custom<Record<string, unknown>>((value) => {
-            if (typeof value !== "object" || value === null) return false;
-            const prototype: unknown = Object.getPrototypeOf(value);
-            return prototype === Object.prototype || prototype === null;
-          })
-          .optional(),
-      })
-      .strict(),
-  })
-  .strict()
-  .describe("A2UI:Action");
+export const ActionSchema = markA2UISchema(
+  z
+    .object({
+      event: z
+        .object({
+          name: z.string(),
+          userMessage: DynamicStringSchema.optional(),
+          context: z
+            .custom<Record<string, unknown>>((value) => {
+              if (typeof value !== "object" || value === null) return false;
+              const prototype: unknown = Object.getPrototypeOf(value);
+              return prototype === Object.prototype || prototype === null;
+            })
+            .optional(),
+        })
+        .strict(),
+    })
+    .strict()
+    .describe("A2UI:Action"),
+  "Action",
+  "1.0",
+);
 
 export type Action = z.infer<typeof ActionSchema>;
 

@@ -16,19 +16,21 @@ const markerKey = Symbol("a2ui.schema.marker");
 
 interface MarkerStamp {
   readonly name: A2UISchemaMarker;
+  readonly protocol: "0.9" | "1.0";
   readonly baseline: Readonly<Record<string, unknown>>;
 }
 
 export function markA2UISchema<Schema extends z.ZodTypeAny>(
   schema: Schema,
   marker: A2UISchemaMarker,
+  protocol: MarkerStamp["protocol"] = "0.9",
 ): Schema {
   const definition = schema._def as Record<string, unknown>;
   const baseline = Object.fromEntries(
     Object.entries(definition).filter(([key]) => key !== "description"),
   );
   Object.defineProperty(schema._def, markerKey, {
-    value: { name: marker, baseline } satisfies MarkerStamp,
+    value: { name: marker, protocol, baseline } satisfies MarkerStamp,
     enumerable: true,
   });
   return schema;
@@ -36,9 +38,8 @@ export function markA2UISchema<Schema extends z.ZodTypeAny>(
 
 export function getA2UISchemaMarker(
   schema: z.ZodTypeAny,
-): A2UISchemaMarker | undefined {
-  return (schema._def as Record<symbol, MarkerStamp | undefined>)[markerKey]
-    ?.name;
+): MarkerStamp | undefined {
+  return (schema._def as Record<symbol, MarkerStamp | undefined>)[markerKey];
 }
 
 export function isA2UISchemaMarkerUnchanged(schema: z.ZodTypeAny): boolean {

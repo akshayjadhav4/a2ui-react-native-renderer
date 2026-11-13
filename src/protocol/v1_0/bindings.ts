@@ -4,6 +4,7 @@ import {
   matchesA2UIDynamicKind,
   type A2UISchemaBehavior,
 } from "../../catalog/schemaBehavior.js";
+import { markA2UISchema } from "../schemaMarker.js";
 import { readDataPointer, resolveBindingPath } from "../dataPointer.js";
 import { A2UIFunctionInvocationError } from "../../errors/functionInvocation.js";
 
@@ -16,15 +17,25 @@ const IndexCallSchema = z
   })
   .strict();
 
-export const DynamicNumberSchema = z
-  .union([z.number().finite(), DataBindingSchema, IndexCallSchema])
-  .describe("A2UI:DynamicNumber");
+export const DynamicNumberSchema = markA2UISchema(
+  z
+    .union([z.number().finite(), DataBindingSchema, IndexCallSchema])
+    .describe("A2UI:DynamicNumber"),
+  "DynamicNumber",
+  "1.0",
+);
 
-export const DynamicStringSchema = z
-  .union([z.string(), DataBindingSchema])
-  .describe("A2UI:DynamicString");
+export const DynamicStringSchema = markA2UISchema(
+  z.union([z.string(), DataBindingSchema]).describe("A2UI:DynamicString"),
+  "DynamicString",
+  "1.0",
+);
 
-export const DynamicValueSchema = z.unknown().describe("A2UI:DynamicValue");
+export const DynamicValueSchema = markA2UISchema(
+  z.unknown().describe("A2UI:DynamicValue"),
+  "DynamicValue",
+  "1.0",
+);
 
 export function readBindingPath(value: unknown): string | undefined {
   if (!isRecord(value) || !Object.hasOwn(value, "@path")) return undefined;

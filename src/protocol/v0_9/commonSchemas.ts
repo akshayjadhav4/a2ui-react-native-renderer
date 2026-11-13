@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-import { markA2UISchema } from "./marker.js";
+import { markA2UISchema } from "../schemaMarker.js";
 
 // These are the catalog-independent value shapes from the A2UI v0.9/v0.9.1
 // common-types contract. Applications still define their own component schemas.
