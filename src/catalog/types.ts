@@ -53,6 +53,10 @@ export type A2UIChildRenderer = (
 
 export type A2UIComponentAction = A2UIAction;
 
+export interface A2UIExtensionMetadata {
+  readonly extensions?: Readonly<Record<string, unknown>>;
+}
+
 export interface A2UICheckResult {
   readonly valid: boolean;
   readonly code?: string;
@@ -89,7 +93,10 @@ export interface A2UIPresenterProps<
   readonly componentId: string;
   readonly scope: A2UIBindingScope;
   readonly renderChild: A2UIChildRenderer;
-  readonly dispatch: (action: A2UIComponentAction) => void;
+  readonly dispatch: (
+    action: A2UIComponentAction,
+    metadata?: A2UIExtensionMetadata,
+  ) => void;
   readonly validation?: A2UIValidationState;
   readonly accessibility?: A2UIAccessibility;
 }

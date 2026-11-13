@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { ChecksSchema } from "./checks.js";
 import { AccessibilitySchema } from "./accessibility.js";
+import { isJsonObject } from "./json.js";
+import { MetadataSchema } from "./metadata.js";
 
 type WireObject = Record<string, unknown>;
 type WireValue =
@@ -8,15 +10,7 @@ type WireValue =
 
 const VersionSchema = z.literal("1.0");
 const SurfaceIdSchema = z.string();
-const ExtensionKeyPattern = /^[\p{XID_Start}_]\p{XID_Continue}*$/u;
-
-function isWireObject(value: unknown): value is WireObject {
-  if (value === null || typeof value !== "object") return false;
-  const prototype: unknown = Object.getPrototypeOf(value);
-  return prototype === Object.prototype || prototype === null;
-}
-
-const DataModelSchema = z.custom<WireObject>(isWireObject);
+const DataModelSchema = z.custom<WireObject>(isJsonObject);
 const UpdateValueSchema = z.custom<WireValue>(
   (value) =>
     value === null ||
@@ -24,16 +18,8 @@ const UpdateValueSchema = z.custom<WireValue>(
     typeof value === "string" ||
     (typeof value === "number" && Number.isFinite(value)) ||
     Array.isArray(value) ||
-    isWireObject(value),
+    isJsonObject(value),
 );
-
-const MetadataSchema = z
-  .object({
-    extensions: DataModelSchema.refine((extensions) =>
-      Object.keys(extensions).every((key) => ExtensionKeyPattern.test(key)),
-    ).optional(),
-  })
-  .strict();
 
 // Catalog-specific properties and dynamic expressions are validated after
 // the renderer resolves the catalog and the component definition.

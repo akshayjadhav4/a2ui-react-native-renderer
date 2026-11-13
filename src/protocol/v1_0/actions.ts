@@ -1,6 +1,8 @@
 import { z } from "zod";
+import type { A2UIExtensionMetadata } from "../../catalog/types.js";
 import { markA2UISchema } from "../schemaMarker.js";
-import { cloneJson } from "./json.js";
+import { cloneJson, isJsonObject } from "./json.js";
+import { MetadataSchema } from "./metadata.js";
 import {
   CallSchema,
   DynamicStringSchema,
@@ -19,11 +21,7 @@ export const ActionSchema = markA2UISchema(
               name: z.string(),
               userMessage: DynamicStringSchema.optional(),
               context: z
-                .custom<Record<string, unknown>>((value) => {
-                  if (typeof value !== "object" || value === null) return false;
-                  const prototype: unknown = Object.getPrototypeOf(value);
-                  return prototype === Object.prototype || prototype === null;
-                })
+                .custom<Record<string, unknown>>(isJsonObject)
                 .optional(),
             })
             .strict(),
@@ -47,6 +45,7 @@ export interface ActionMessage {
     readonly timestamp: string;
     readonly context: Readonly<Record<string, unknown>>;
     readonly userMessage?: string;
+    readonly metadata?: A2UIExtensionMetadata;
   };
 }
 
@@ -73,6 +72,7 @@ export function resolveAction(
     readonly dataModel: unknown;
     readonly collectionIndex?: number | undefined;
     readonly invoke: InvokeFunction;
+    readonly metadata?: A2UIExtensionMetadata | undefined;
   },
 ): ActionMessage | undefined {
   const parsed = ActionSchema.parse(action);
@@ -90,6 +90,7 @@ export function resolveAction(
     return undefined;
   }
   const { event } = parsed;
+  const metadata = MetadataSchema.optional().parse(input.metadata);
   const userMessage = resolve(event.userMessage);
   if (userMessage !== undefined && typeof userMessage !== "string") {
     throw new TypeError("A2UI action userMessage must resolve to a string");
@@ -114,6 +115,7 @@ export function resolveAction(
       timestamp: new Date().toISOString(),
       context: detachedContext,
       ...(userMessage === undefined ? {} : { userMessage }),
+      ...(metadata === undefined ? {} : { metadata }),
     }),
   });
 }

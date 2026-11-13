@@ -14,6 +14,7 @@ import type {
 import type {
   A2UIAccessibility,
   A2UIComponentAction,
+  A2UIExtensionMetadata,
   A2UIValidationState,
 } from "../../catalog/types.js";
 import type { A2UIRendererError } from "../../errors/types.js";
@@ -71,6 +72,7 @@ interface SurfaceComponent extends A2UIRenderingComponent {
   readonly catalogId: string;
   readonly checks?: readonly CheckRule[];
   readonly accessibility?: AccessibilityExpressions;
+  readonly metadata?: A2UIExtensionMetadata;
 }
 
 interface SurfaceSnapshot extends Omit<
@@ -78,6 +80,7 @@ interface SurfaceSnapshot extends Omit<
   "theme" | "components"
 > {
   readonly version: "1.0";
+  readonly metadata?: A2UIExtensionMetadata;
   readonly components: Readonly<Record<string, SurfaceComponent>>;
 }
 
@@ -193,6 +196,7 @@ export function createA2UIEngine(options: EngineOptions) {
       sendDataModel,
       components = [],
       dataModel = {},
+      metadata,
     } = creation;
     if (usedSurfaceIds.has(surfaceId)) {
       reject(
@@ -247,6 +251,7 @@ export function createA2UIEngine(options: EngineOptions) {
         version: "1.0",
         surfaceId,
         ...(catalogId === undefined ? {} : { catalogId }),
+        ...(metadata === undefined ? {} : { metadata }),
         ...graph,
         dataModel: initialDataModel,
         sendDataModel: sendDataModel ?? false,
@@ -467,6 +472,7 @@ export function createA2UIEngine(options: EngineOptions) {
       delete fields["@checks"];
       delete fields["@accessibility"];
       if (legacyAccessibility) delete fields.accessibility;
+      const metadata = fields["@metadata"];
       delete fields["@metadata"];
       updates.push({
         component: fields,
@@ -475,6 +481,7 @@ export function createA2UIEngine(options: EngineOptions) {
           catalogId: catalog.id,
           ...(checks === undefined ? {} : { checks }),
           ...(accessibility === undefined ? {} : { accessibility }),
+          ...(metadata === undefined ? {} : { metadata }),
         },
       });
     }
@@ -619,6 +626,7 @@ export function createA2UIEngine(options: EngineOptions) {
       scopePath: string,
       action: A2UIComponentAction | Action,
       collectionIndex?: number,
+      metadata?: A2UIExtensionMetadata,
     ): void {
       if (disposed) return;
       const surface = surfaces.get(surfaceId);
@@ -642,6 +650,7 @@ export function createA2UIEngine(options: EngineOptions) {
           dataModel: surface.dataModel,
           collectionIndex,
           invoke: createInvoker(surface.catalogId, true),
+          metadata,
         });
       } catch (cause) {
         reject(

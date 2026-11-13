@@ -11,6 +11,7 @@ import {
 import type {
   A2UIAccessibility,
   A2UIComponentAction,
+  A2UIExtensionMetadata,
   A2UIPresenter,
   A2UIPresenterProps,
   A2UIResolvedChild,
@@ -262,13 +263,14 @@ export function A2UIComponentNode({
     ],
   );
   const dispatch = useCallback(
-    (action: A2UIComponentAction): void => {
+    (action: A2UIComponentAction, metadata?: A2UIExtensionMetadata): void => {
       internals.dispatchAction(
         surfaceId,
         componentId,
         scopePath,
         action,
         collectionIndex,
+        metadata,
       );
     },
     [internals, surfaceId, componentId, scopePath, collectionIndex],

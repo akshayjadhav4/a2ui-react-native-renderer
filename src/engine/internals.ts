@@ -2,6 +2,7 @@ import type { A2UIPropBindingRules } from "../rendering/resolveProps.js";
 import type {
   A2UIAccessibility,
   A2UIComponentAction,
+  A2UIExtensionMetadata,
   A2UIValidationState,
 } from "../catalog/types.js";
 import type { A2UIRendererError } from "../errors/types.js";
@@ -72,6 +73,7 @@ export interface A2UIEngineInternals {
     scopePath: string,
     action: A2UIComponentAction | ProtocolAction,
     collectionIndex?: number,
+    metadata?: A2UIExtensionMetadata,
   ): void;
 }
 
