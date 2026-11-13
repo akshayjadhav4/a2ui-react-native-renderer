@@ -53,6 +53,18 @@ export type A2UIChildRenderer = (
 
 export type A2UIComponentAction = A2UIAction;
 
+export interface A2UICheckResult {
+  readonly valid: boolean;
+  readonly code?: string;
+  readonly message?: string;
+  readonly severity?: "error" | "warning" | "info";
+}
+
+export interface A2UIValidationState {
+  readonly isValid: boolean;
+  readonly results: readonly A2UICheckResult[];
+}
+
 export type A2UIReadonlyTheme<Value> = Value extends object
   ? { readonly [Key in keyof Value]: A2UIReadonlyTheme<Value[Key]> }
   : Value;
@@ -71,6 +83,7 @@ export interface A2UIPresenterProps<
   readonly scope: A2UIBindingScope;
   readonly renderChild: A2UIChildRenderer;
   readonly dispatch: (action: A2UIComponentAction) => void;
+  readonly validation?: A2UIValidationState;
 }
 
 export type A2UIPresenter<

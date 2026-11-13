@@ -10,7 +10,10 @@ import type {
   A2UIEngineOptions,
   A2UIRegisteredComponent,
 } from "../../engine/types.js";
-import type { A2UIComponentAction } from "../../catalog/types.js";
+import type {
+  A2UIComponentAction,
+  A2UIValidationState,
+} from "../../catalog/types.js";
 import type { A2UIRendererError } from "../../errors/types.js";
 import {
   measureSerializedBytes,
@@ -25,6 +28,7 @@ import {
 import {
   createBindingRules,
   readBindingPath,
+  resolveExpression,
   validateDynamicValue,
 } from "./bindings.js";
 import {
@@ -49,27 +53,33 @@ import {
   type ComponentPlacement,
   type PlacementError,
 } from "./validatePlacement.js";
+import {
+  resolveChecks,
+  type CheckRule,
+  type CheckableComponent,
+} from "./checks.js";
+
+interface SurfaceComponent extends A2UIRenderingComponent {
+  readonly catalogId: string;
+  readonly checks?: readonly CheckRule[];
+}
 
 interface SurfaceSnapshot extends Omit<
   A2UIRenderingSurface,
   "theme" | "components"
 > {
   readonly version: "1.0";
-  readonly components: Readonly<
-    Record<
-      string,
-      A2UIRenderingComponent & {
-        readonly catalogId: string;
-      }
-    >
-  >;
+  readonly components: Readonly<Record<string, SurfaceComponent>>;
 }
 
 interface RegisteredCatalog extends A2UIRenderingCatalog {
   readonly protocolVersion?: string;
   readonly functions?: readonly FunctionDefinition[];
   readonly components: Readonly<
-    Record<string, A2UIRegisteredComponent & ComponentPlacement>
+    Record<
+      string,
+      A2UIRegisteredComponent & ComponentPlacement & CheckableComponent
+    >
   >;
 }
 
@@ -389,14 +399,47 @@ export function createA2UIEngine(options: EngineOptions) {
       );
       if (catalog === undefined) return undefined;
 
+      const wireChecks = component["@checks"];
+      let checks: readonly CheckRule[] | undefined;
+      if (wireChecks !== undefined) {
+        try {
+          const definition = Object.hasOwn(
+            catalog.components,
+            component.component,
+          )
+            ? catalog.components[component.component]
+            : undefined;
+          if (definition !== undefined && definition.checkable !== true) {
+            throw new TypeError("A2UI component does not support @checks");
+          }
+          for (const check of wireChecks) validateDynamicValue(check.condition);
+          checks = cloneJson(wireChecks, true) as readonly CheckRule[];
+        } catch (cause) {
+          reportError({
+            code: "INVALID_COMPONENT_PROPS",
+            message: "A2UI component has invalid @checks",
+            severity: "error",
+            surfaceId,
+            catalogId: catalog.id,
+            componentId: component.id,
+            path: `/${operation}/components/${String(index)}/@checks`,
+            cause,
+          });
+          return undefined;
+        }
+      }
       const fields = { ...component };
       delete fields["@catalogId"];
+      delete fields["@checks"];
       delete fields["@accessibility"];
       delete fields["@metadata"];
       updates.push({
         component: fields,
         catalog,
-        metadata: { catalogId: catalog.id },
+        metadata: {
+          catalogId: catalog.id,
+          ...(checks === undefined ? {} : { checks }),
+        },
       });
     }
     const validation = validateGraphUpdate({
@@ -488,6 +531,25 @@ export function createA2UIEngine(options: EngineOptions) {
     ): string | undefined => component?.catalogId,
     getBindingRules: (_catalogId, surface) =>
       createBindingRules(createInvoker(surface.catalogId, false)),
+    resolveValidation(
+      surface,
+      component,
+      scopePath,
+      collectionIndex,
+    ): A2UIValidationState | undefined {
+      const checks = (component as SurfaceComponent).checks;
+      if (checks === undefined) return undefined;
+      const invoke = createInvoker(surface.catalogId, false);
+      return resolveChecks(checks, (condition) =>
+        resolveExpression(
+          condition,
+          surface.dataModel,
+          scopePath,
+          collectionIndex,
+          invoke,
+        ),
+      );
+    },
     getCatalog: (catalogId: string): A2UIRenderingCatalog | undefined =>
       catalogs.get(catalogId),
     getSurfaceError: (surfaceId: string): A2UIRendererError | undefined =>

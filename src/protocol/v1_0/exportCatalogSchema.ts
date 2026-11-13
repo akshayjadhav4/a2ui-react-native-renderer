@@ -6,13 +6,14 @@ import {
   type CatalogSchemaRules,
 } from "../../catalog/convertCatalogSchema.js";
 import type { ComponentPlacement } from "./validatePlacement.js";
+import type { CheckableComponent } from "./checks.js";
 import {
   validateFunctionDefinition,
   type FunctionDefinition,
 } from "./functions.js";
 const IDENTIFIER = /^[\p{XID_Start}_][\p{XID_Continue}]*$/u;
 
-interface ComponentDefinition extends ComponentPlacement {
+interface ComponentDefinition extends ComponentPlacement, CheckableComponent {
   readonly schema: z.AnyZodObject;
   readonly presenter?: (...args: never[]) => unknown;
   readonly description?: string;
@@ -125,6 +126,9 @@ function convertComponent(
     ),
     ...compositionRule("allowedParents", definition.allowedParents, path),
     ...compositionRule("allowedChildren", definition.allowedChildren, path),
+    ...(definition.checkable === true
+      ? { allOf: [{ $ref: "common_types.json#/$defs/Checkable" }] }
+      : {}),
     properties: { component: { const: name }, ...properties },
     required: ["component", ...(required ?? [])],
   };

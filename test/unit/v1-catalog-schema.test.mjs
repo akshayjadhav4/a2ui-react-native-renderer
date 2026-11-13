@@ -62,7 +62,12 @@ test("exports a detached component catalog compatible with the 1.0 message schem
           style: z.object({ opacity: z.number().min(0).max(1) }).strict(),
         })
         .strict(),
-      { allowedParents, allowedChildren, description: "Product card" },
+      {
+        allowedParents,
+        allowedChildren,
+        description: "Product card",
+        checkable: true,
+      },
     ),
     instructions: "Use this card for product details.",
   };
@@ -92,6 +97,7 @@ test("exports a detached component catalog compatible with the 1.0 message schem
     component: "Card",
     "@catalogId": catalogId,
     "@accessibility": { label: "Details" },
+    "@checks": [{ condition: { "@path": "/valid" } }],
     title: { "@path": "/title" },
     catalogId: "ordinary property",
     children: [],

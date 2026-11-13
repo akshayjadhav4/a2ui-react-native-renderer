@@ -11,7 +11,7 @@ import { FunctionCallSchema, type InvokeFunction } from "./functions.js";
 
 const MAX_FUNCTION_DEPTH = 32;
 
-const DataBindingSchema = z.object({ "@path": z.string() }).strict();
+export const DataBindingSchema = z.object({ "@path": z.string() }).strict();
 const IndexCallSchema = z
   .object({
     "@call": z.literal("@index"),

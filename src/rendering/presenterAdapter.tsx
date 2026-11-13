@@ -13,6 +13,7 @@ import type {
   A2UIPresenter,
   A2UIPresenterProps,
   A2UIResolvedChild,
+  A2UIValidationState,
 } from "../catalog/types.js";
 import {
   getA2UIEngineInternals,
@@ -54,6 +55,7 @@ export interface A2UIComponentNodeProps {
 interface ResolvedPresenter {
   readonly presenter: A2UIPresenter<Record<string, unknown>>;
   readonly props: Record<string, unknown>;
+  readonly validation?: A2UIValidationState;
   readonly templateIndices?: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }
 
@@ -84,6 +86,7 @@ const PresenterHost = memo(
       Object.is(a.scope.value, b.scope.value) &&
       a.renderChild === b.renderChild &&
       a.dispatch === b.dispatch &&
+      equalPresenterValues(a.validation, b.validation) &&
       equalPresenterValues(a.props, b.props)
     );
   },
@@ -299,6 +302,9 @@ export function A2UIComponentNode({
         surfaceId,
         componentId,
         ...(theme === undefined ? {} : { theme }),
+        ...(resolution.value.validation === undefined
+          ? {}
+          : { validation: resolution.value.validation }),
         scope: {
           path: scopePath,
           value: readDataPointer(surface.dataModel, scopePath),
@@ -438,6 +444,12 @@ function resolvePresenter(
             },
           },
     );
+    const validation = internals.resolveValidation?.(
+      surface,
+      component,
+      scopePath,
+      collectionIndex,
+    );
     return {
       success: true,
       value: {
@@ -445,6 +457,7 @@ function resolvePresenter(
           Record<string, unknown>
         >,
         props,
+        ...(validation === undefined ? {} : { validation }),
         ...(templateIndices?.size ? { templateIndices } : {}),
       },
     };

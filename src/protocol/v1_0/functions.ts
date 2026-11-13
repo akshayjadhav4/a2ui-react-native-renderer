@@ -14,7 +14,7 @@ const ReturnType = z.enum([
   "void",
 ]);
 const Caller = z.enum(["rendererOnly", "agentOnly", "rendererOrAgent"]);
-const ValidationResult = z
+export const ValidationResultSchema = z
   .object({
     valid: z.boolean(),
     code: z.string().optional(),
@@ -156,7 +156,7 @@ function matchesReturnType(
         typeof value === "object" && value !== null && !Array.isArray(value)
       );
     case "validationResult":
-      return ValidationResult.safeParse(value).success;
+      return ValidationResultSchema.safeParse(value).success;
     default:
       return typeof value === kind;
   }

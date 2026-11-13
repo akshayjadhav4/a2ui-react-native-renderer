@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ChecksSchema } from "./checks.js";
 
 type WireObject = Record<string, unknown>;
 type WireValue =
@@ -40,6 +41,7 @@ const ComponentSchema = z
     id: z.string(),
     component: z.string().refine((name) => name !== "Surface"),
     "@catalogId": z.string().optional(),
+    "@checks": ChecksSchema.optional(),
     "@accessibility": z
       .object({
         label: z.unknown().optional(),

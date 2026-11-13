@@ -1,5 +1,8 @@
 import type { A2UIPropBindingRules } from "../rendering/resolveProps.js";
-import type { A2UIComponentAction } from "../catalog/types.js";
+import type {
+  A2UIComponentAction,
+  A2UIValidationState,
+} from "../catalog/types.js";
 import type { A2UIRendererError } from "../errors/types.js";
 import type { Action as ProtocolAction } from "../protocol/v1_0/actions.js";
 import type {
@@ -46,6 +49,12 @@ export interface A2UIEngineInternals {
     catalogId: string,
     surface: A2UIRenderingSurface,
   ): A2UIPropBindingRules;
+  resolveValidation?(
+    surface: A2UIRenderingSurface,
+    component: A2UIRenderingComponent,
+    scopePath: string,
+    collectionIndex?: number,
+  ): A2UIValidationState | undefined;
   getCatalog(catalogId: string): A2UIRenderingCatalog | undefined;
   getSurfaceError(surfaceId: string): A2UIRendererError | undefined;
   reportError(error: A2UIRendererError): void;
