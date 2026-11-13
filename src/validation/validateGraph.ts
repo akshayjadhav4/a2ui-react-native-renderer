@@ -26,6 +26,7 @@ export interface ValidateComponentUpdateInput {
   readonly current: A2UIComponentGraph;
   readonly updates: readonly Readonly<Record<string, unknown>>[];
   readonly limits: A2UIResourceLimits;
+  readonly validateExpressions?: (value: unknown, kind: ExpressionKind) => void;
 }
 
 export type ValidateComponentUpdateResult =
@@ -42,6 +43,7 @@ export function validateComponentUpdate({
   current,
   updates,
   limits,
+  validateExpressions = validateDynamicPayload,
 }: ValidateComponentUpdateInput): ValidateComponentUpdateResult {
   const candidate: Record<string, ValidatedComponent> = { ...current };
   const updatedIds = new Set<string>();
@@ -160,6 +162,7 @@ export function validateComponentUpdate({
         component.props,
         inspectA2UISchemaBehavior(definition.schema),
         references,
+        validateExpressions,
       );
     } catch (cause) {
       return failure({
@@ -255,16 +258,19 @@ function collectPendingFromRoot(
   return Object.freeze(Array.from(pending));
 }
 
+type ExpressionKind = "DYNAMIC" | "ACTION" | "CHECKABLE";
+
 function collectBehaviorReferences(
   value: unknown,
   behavior: A2UISchemaBehavior,
   references: string[],
+  validateExpressions: (value: unknown, kind: ExpressionKind) => void,
 ): void {
   switch (behavior.type) {
     case "DYNAMIC":
     case "ACTION":
     case "CHECKABLE":
-      validateDynamicPayload(value);
+      validateExpressions(value, behavior.type);
       return;
     case "STRUCTURAL":
       if (Array.isArray(value)) {
@@ -292,14 +298,24 @@ function collectBehaviorReferences(
     case "ARRAY":
       if (Array.isArray(value)) {
         for (const item of value) {
-          collectBehaviorReferences(item, behavior.element, references);
+          collectBehaviorReferences(
+            item,
+            behavior.element,
+            references,
+            validateExpressions,
+          );
         }
       }
       return;
     case "OBJECT":
       if (isRecord(value)) {
         for (const [key, childBehavior] of Object.entries(behavior.shape)) {
-          collectBehaviorReferences(value[key], childBehavior, references);
+          collectBehaviorReferences(
+            value[key],
+            childBehavior,
+            references,
+            validateExpressions,
+          );
         }
       }
       return;

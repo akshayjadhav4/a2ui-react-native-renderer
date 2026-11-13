@@ -15,6 +15,7 @@ import {
   readDataPointer,
   updateDataPointer,
 } from "../v0_9/bindings.js";
+import { validateV1DynamicValue } from "./bindings.js";
 import { A2UIV1SurfaceMessageSchema } from "./wireSchemas.js";
 
 type EngineOptions = Pick<A2UIEngineOptions, "catalogs" | "limits" | "onError">;
@@ -151,7 +152,9 @@ export function createA2UIV1Engine(options: EngineOptions) {
     surfaceId: string,
     path: string,
     value: unknown,
+    fromAgent: boolean,
   ): void {
+    if (disposed) return;
     const current = surfaces.get(surfaceId);
     if (current === undefined) {
       reject("INVALID_MESSAGE", "A2UI surface does not exist", surfaceId);
@@ -169,7 +172,7 @@ export function createA2UIV1Engine(options: EngineOptions) {
         message,
         severity: "error",
         surfaceId,
-        path: `/updateDataModel/${field}`,
+        path: fromAgent ? `/updateDataModel/${field}` : path,
         ...(cause === undefined ? {} : { cause }),
       });
     };
@@ -196,9 +199,10 @@ export function createA2UIV1Engine(options: EngineOptions) {
     };
     let dataModel: unknown;
     try {
-      const clearsRoot = value === null && (path === "/" || path === "");
+      const removes = fromAgent && value === null;
+      const clearsRoot = removes && (path === "/" || path === "");
       if (
-        value === null &&
+        removes &&
         !clearsRoot &&
         readDataPointer(current.dataModel, path) === undefined
       )
@@ -208,11 +212,7 @@ export function createA2UIV1Engine(options: EngineOptions) {
       dataModel = updateDataPointer(
         current.dataModel,
         path,
-        clearsRoot
-          ? Object.freeze({})
-          : value === null
-            ? undefined
-            : acceptedValue,
+        clearsRoot ? Object.freeze({}) : removes ? undefined : acceptedValue,
         maxArrayLength,
       );
     } catch (cause) {
@@ -300,6 +300,9 @@ export function createA2UIV1Engine(options: EngineOptions) {
       current,
       updates,
       limits,
+      validateExpressions(value, kind) {
+        if (kind === "DYNAMIC") validateV1DynamicValue(value);
+      },
     });
     if (!validation.success) {
       const { error } = validation;
@@ -335,12 +338,8 @@ export function createA2UIV1Engine(options: EngineOptions) {
     getCatalog: (catalogId) => catalogs.get(catalogId),
     getSurfaceError: (surfaceId) => surfaceErrors.get(surfaceId),
     reportError,
-    setDataValue: (surfaceId) => {
-      reject(
-        "INVALID_MESSAGE",
-        "A2UI 1.0 data writes are not enabled",
-        surfaceId,
-      );
+    setDataValue: (surfaceId, path, value) => {
+      updateDataModel(surfaceId, path, value, false);
     },
     dispatchAction: (surfaceId) => {
       reject("INVALID_MESSAGE", "A2UI 1.0 actions are not enabled", surfaceId);
@@ -380,7 +379,7 @@ export function createA2UIV1Engine(options: EngineOptions) {
       }
       if ("updateDataModel" in message) {
         const { surfaceId, path = "/", value } = message.updateDataModel;
-        updateDataModel(surfaceId, path, value);
+        updateDataModel(surfaceId, path, value, true);
         return;
       }
       if ("deleteSurface" in message) {

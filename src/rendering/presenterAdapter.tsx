@@ -29,14 +29,22 @@ import {
   A2UIRecoveryFallback,
   type A2UIRecoveryConfig,
 } from "../errors/DevelopmentFallback.js";
-import { isDataBinding, readDataPointer } from "../protocol/v0_9/bindings.js";
+import { readDataPointer } from "../protocol/v0_9/bindings.js";
 import { matchesA2UIDynamicKind } from "../protocol/v0_9/behavior.js";
 import { isA2UIFunctionInvocationError } from "../protocol/v0_9/functions.js";
+import {
+  readLegacyBindingPath,
+  resolvePresenterProps as resolveLegacyProps,
+} from "../protocol/v0_9/resolveProps.js";
+import {
+  readV1BindingPath,
+  v1PropBindings,
+} from "../protocol/v1_0/bindings.js";
 import {
   resolvePresenterProps,
   type A2UIDataSetter,
   type A2UISetterFactory,
-} from "../protocol/v0_9/resolveProps.js";
+} from "./resolveProps.js";
 
 import { equalPresenterValues } from "./equalPresenterValues.js";
 
@@ -144,10 +152,13 @@ export function A2UIComponentNode({
         });
         return;
       }
+      const currentBindingPath =
+        currentSurface?.version === "1.0"
+          ? readV1BindingPath(currentBinding)
+          : readLegacyBindingPath(currentBinding);
       if (
         currentComponent !== sourceComponent ||
-        !isDataBinding(currentBinding) ||
-        currentBinding.path !== write.bindingPath
+        currentBindingPath !== write.bindingPath
       ) {
         internals.reportError({
           code: "BINDING_ERROR",
@@ -391,8 +402,16 @@ function resolvePresenter(
         >,
         props:
           surface.version === "1.0"
-            ? parsed.data
-            : resolvePresenterProps(
+            ? resolvePresenterProps(
+                definition.schema,
+                parsed.data,
+                surface.dataModel,
+                scopePath,
+                setData,
+                v1PropBindings,
+                createSetter,
+              )
+            : resolveLegacyProps(
                 definition.schema,
                 parsed.data,
                 surface.dataModel,
