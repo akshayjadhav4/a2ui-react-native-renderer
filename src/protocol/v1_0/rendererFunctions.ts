@@ -13,6 +13,7 @@ import {
   type InvokeFunction,
 } from "./functions.js";
 import { cloneJson } from "./json.js";
+import { startFunctionTimeout } from "./functionTimeout.js";
 import type { RegisteredCatalog } from "./surfaceGraph.js";
 import type {
   CallRendererFunction,
@@ -23,11 +24,13 @@ export function createRendererFunctions(
   catalogs: Iterable<RegisteredCatalog>,
   {
     getSurface,
+    functionTimeoutMs,
     isDisposed,
     reportFailure,
     deliverMessage,
   }: {
     getSurface: (surfaceId: string) => A2UIRenderingSurface | undefined;
+    functionTimeoutMs: number;
     isDisposed: () => boolean;
     reportFailure: (message: string, cause: unknown) => void;
     deliverMessage: (
@@ -61,6 +64,47 @@ export function createRendererFunctions(
   const supportedCatalogIds = Object.freeze([...functionsByCatalog.keys()]);
 
   const receivedFunctionCallIds = new Set<string>();
+  const pendingCalls = new Map<
+    string,
+    { readonly surfaceId: string | undefined; readonly cancel: () => void }
+  >();
+
+  function executeWithTimeout(
+    functionCallId: string,
+    surfaceId: string | undefined,
+    execute: () => unknown,
+  ): Promise<{ value: unknown } | { cause: unknown } | undefined> {
+    return new Promise((resolve) => {
+      function finish(
+        result: { value: unknown } | { cause: unknown } | undefined,
+      ): void {
+        if (!pendingCalls.delete(functionCallId)) return;
+        clearTimer();
+        resolve(result);
+      }
+      const clearTimer = startFunctionTimeout(functionTimeoutMs, () => {
+        finish({ cause: new Error("A2UI renderer function timed out") });
+      });
+      pendingCalls.set(functionCallId, {
+        surfaceId,
+        cancel() {
+          finish(undefined);
+        },
+      });
+      try {
+        void Promise.resolve(execute()).then(
+          (value) => {
+            finish({ value });
+          },
+          (cause: unknown) => {
+            finish({ cause });
+          },
+        );
+      } catch (cause) {
+        finish({ cause });
+      }
+    });
+  }
 
   function getFunctionDefinition(
     call: FunctionCall,
@@ -139,8 +183,17 @@ export function createRendererFunctions(
           ),
         "agent",
       );
-      const result = await execute();
-      const value = prepareFunctionResult(result, definition.returnType);
+      const result = await executeWithTimeout(
+        functionCallId,
+        surfaceId,
+        execute,
+      );
+      if (isDisposed()) return;
+      if (result === undefined) {
+        throw new Error("A2UI function surface was deleted");
+      }
+      if ("cause" in result) throw result.cause;
+      const value = prepareFunctionResult(result.value, definition.returnType);
       response = { functionCallId, value: value === undefined ? null : value };
     } catch (cause) {
       failure = { cause };
@@ -158,13 +211,20 @@ export function createRendererFunctions(
             },
       };
     }
+    if (isDisposed()) return;
     if (
-      isDisposed() ||
-      (surfaceId !== undefined &&
-        surface !== undefined &&
-        getSurface(surfaceId) === undefined)
-    )
-      return;
+      surfaceId !== undefined &&
+      surface !== undefined &&
+      getSurface(surfaceId) === undefined
+    ) {
+      response = {
+        functionCallId,
+        error: {
+          code: "EXECUTION_ERROR",
+          message: "A2UI function surface was deleted",
+        },
+      };
+    }
     if ("error" in response) {
       reportFailure(response.error.message, failure?.cause);
     }
@@ -178,7 +238,13 @@ export function createRendererFunctions(
     supportedCatalogIds,
     createInvoker,
     answerRendererFunction,
+    deleteSurface(surfaceId: string): void {
+      for (const call of pendingCalls.values()) {
+        if (call.surfaceId === surfaceId) call.cancel();
+      }
+    },
     dispose(): void {
+      for (const call of pendingCalls.values()) call.cancel();
       receivedFunctionCallIds.clear();
     },
   };

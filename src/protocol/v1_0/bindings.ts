@@ -10,7 +10,11 @@ import {
   A2UIAgentFunctionError,
   A2UIFunctionInvocationError,
 } from "../../errors/functionInvocation.js";
-import { FunctionCallSchema, type InvokeFunction } from "./functions.js";
+import {
+  FunctionCallSchema,
+  type InvokeFunction,
+  type ResolveFunctionArgument,
+} from "./functions.js";
 
 const MAX_FUNCTION_DEPTH = 32;
 
@@ -59,6 +63,7 @@ export function validateDynamicValue(value: unknown): void {
 
 interface ExpressionContext {
   readonly read?: (path: string) => unknown;
+  readonly scopePath?: string;
   readonly collectionIndex?: number | undefined;
   readonly invoke?: InvokeFunction | undefined;
 }
@@ -73,8 +78,8 @@ export function resolveExpression(
   return visitDynamicValue(
     value,
     {
-      read: (path) =>
-        readDataPointer(dataModel, resolveBindingPath(scopePath, path)),
+      read: (path) => readDataPointer(dataModel, path),
+      scopePath,
       collectionIndex,
       invoke,
     },
@@ -133,9 +138,10 @@ function visitDynamicValue(
   if (!isRecord(value)) return value;
   if (Object.hasOwn(value, "@path")) {
     const path = DataBindingSchema.parse(value)["@path"];
-    if (context.read !== undefined) return context.read(path);
-    readDataPointer(undefined, resolveBindingPath("/", path));
-    return undefined;
+    const pointer = resolveBindingPath(context.scopePath ?? "/", path);
+    return context.read === undefined
+      ? readDataPointer(undefined, pointer)
+      : context.read(pointer);
   }
   if (Object.hasOwn(value, "@call")) {
     const name =
@@ -146,8 +152,23 @@ function visitDynamicValue(
         "A2UI function call depth exceeded",
       );
     }
-    const resolve = (argument: unknown): unknown =>
-      visitDynamicValue(argument, context, depth + 1);
+    const resolve: ResolveFunctionArgument = (argument, onRead) => {
+      const read = context.read;
+      return visitDynamicValue(
+        argument,
+        read === undefined || onRead === undefined
+          ? context
+          : {
+              ...context,
+              read(path) {
+                const result = read(path);
+                onRead(path, result);
+                return result;
+              },
+            },
+        depth + 1,
+      );
+    };
     if (name === "@index") return resolveIndex(value, context, resolve);
     const call = FunctionCallSchema.parse(value);
     if (context.read === undefined) {

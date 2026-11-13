@@ -13,6 +13,8 @@ import {
   type InvokeFunction,
 } from "./functions.js";
 import { cloneJson } from "./json.js";
+import { startFunctionTimeout } from "./functionTimeout.js";
+import { readDataPointer } from "../dataPointer.js";
 import type {
   AgentFunctionResponse,
   CallAgentFunctionMessage,
@@ -26,8 +28,13 @@ interface Request {
   readonly definition: FunctionDefinition;
   readonly done: Promise<void>;
   readonly finish: () => void;
+  readonly isCurrent: () => boolean;
+  readonly remove: () => void;
+  readonly clearTimer: () => void;
   result?: CallResult;
 }
+
+let nextConnectionId = 0;
 
 type RemoteInvoker = (
   catalogId: string,
@@ -40,8 +47,10 @@ export function createAgentFunctions({
   deliverMessage,
   onSettled,
   onFailure,
+  functionTimeoutMs,
 }: {
   getSurface: (surfaceId: string) => A2UIRenderingSurface | undefined;
+  functionTimeoutMs: number;
   deliverMessage: (message: CallAgentFunctionMessage) => void | Promise<void>;
   onSettled: (surfaceId: string) => void;
   onFailure: (
@@ -53,8 +62,9 @@ export function createAgentFunctions({
   const requestsById = new Map<string, Request>();
   const requestsBySurface = new Map<
     string,
-    WeakMap<A2UIRenderingComponent, Map<string, Request>>
+    Map<A2UIRenderingComponent, Map<string, Request>>
   >();
+  const connectionId = ++nextConnectionId;
   let nextCallId = 0;
 
   function settle(
@@ -65,6 +75,12 @@ export function createAgentFunctions({
   ) {
     if (requestsById.get(functionCallId) !== request) return;
     requestsById.delete(functionCallId);
+    request.clearTimer();
+    if (!request.isCurrent()) {
+      request.remove();
+      request.finish();
+      return;
+    }
     request.result = result;
     request.finish();
     if ("error" in result)
@@ -85,15 +101,28 @@ export function createAgentFunctions({
     const actionRequests =
       context === "action" ? new Map<string, Request>() : undefined;
     const { surfaceId } = surface;
+    const actionDataModel =
+      context === "action" ? surface.dataModel : undefined;
     const getRequests = () =>
       actionRequests ?? requestsBySurface.get(surfaceId)?.get(component);
 
     return (catalogId, definition, call, resolveArgument) => {
+      const dependencies = new Map<string, unknown>();
       const args = cloneJson(
-        resolveFunctionArgs(definition, call, resolveArgument),
+        resolveFunctionArgs(definition, call, (argument) =>
+          resolveArgument(argument, (path, value) => {
+            dependencies.set(path, value);
+          }),
+        ),
         true,
       ) as Readonly<Record<string, unknown>>;
-      const key = JSON.stringify([scopePath, catalogId, definition.name, args]);
+      const key = JSON.stringify([
+        scopePath,
+        catalogId,
+        definition.name,
+        args,
+        [...dependencies.keys()],
+      ]);
       const existing = getRequests()?.get(key);
       if (existing?.result !== undefined) {
         actionRequests?.delete(key);
@@ -101,20 +130,30 @@ export function createAgentFunctions({
         return existing.result.value;
       }
 
-      throw new A2UIPendingFunctionCall(async () => {
+      const isCurrent = () => {
         const current = getSurface(surfaceId);
-        if (
-          current === undefined ||
-          current.dataModel !== surface.dataModel ||
-          current.components[component.id] !== component
-        )
-          return;
+        if (current?.components[component.id] !== component) return false;
+        if (context === "action") return current.dataModel === actionDataModel;
+        try {
+          for (const [path, value] of dependencies) {
+            if (!Object.is(readDataPointer(current.dataModel, path), value))
+              return false;
+          }
+        } catch {
+          // A model shape change can make a formerly valid pointer invalid.
+          return false;
+        }
+        return true;
+      };
+
+      throw new A2UIPendingFunctionCall(async () => {
+        if (!isCurrent()) return;
 
         let requests = getRequests();
         if (requests === undefined) {
           let components = requestsBySurface.get(surfaceId);
           if (components === undefined) {
-            components = new WeakMap();
+            components = new Map();
             requestsBySurface.set(surfaceId, components);
           }
           requests = new Map();
@@ -123,9 +162,26 @@ export function createAgentFunctions({
         const pending = requests.get(key);
         if (pending !== undefined) return pending.done;
 
-        const functionCallId = String(++nextCallId);
+        const functionCallId = `${String(connectionId)}:${String(++nextCallId)}`;
         const completion = createCompletion();
-        const request: Request = { surfaceId, definition, ...completion };
+        const clearTimer = startFunctionTimeout(functionTimeoutMs, () => {
+          settle(functionCallId, request, {
+            error: new A2UIAgentFunctionError(
+              definition.name,
+              "A2UI agent function timed out",
+            ),
+          });
+        });
+        const request: Request = {
+          surfaceId,
+          definition,
+          ...completion,
+          isCurrent,
+          remove() {
+            requests.delete(key);
+          },
+          clearTimer,
+        };
         requests.set(key, request);
         requestsById.set(functionCallId, request);
         void send(functionCallId, request, {
@@ -191,21 +247,39 @@ export function createAgentFunctions({
     settle(functionCallId, request, result);
   }
 
+  function cancel(id: string, request: Request): void {
+    requestsById.delete(id);
+    request.clearTimer();
+    request.remove();
+    request.finish();
+  }
+
   return {
     createInvoker,
     acceptResponse,
+    reconcileSurface(surfaceId: string): void {
+      for (const [id, request] of requestsById) {
+        if (request.surfaceId === surfaceId && !request.isCurrent())
+          cancel(id, request);
+      }
+      const components = requestsBySurface.get(surfaceId);
+      if (components === undefined) return;
+      for (const [component, requests] of components) {
+        for (const [key, request] of requests) {
+          if (!request.isCurrent()) requests.delete(key);
+        }
+        if (requests.size === 0) components.delete(component);
+      }
+      if (components.size === 0) requestsBySurface.delete(surfaceId);
+    },
     deleteSurface(surfaceId: string): void {
       requestsBySurface.delete(surfaceId);
       for (const [id, request] of requestsById) {
-        if (request.surfaceId === surfaceId) {
-          requestsById.delete(id);
-          request.finish();
-        }
+        if (request.surfaceId === surfaceId) cancel(id, request);
       }
     },
     dispose(): void {
-      for (const request of requestsById.values()) request.finish();
-      requestsById.clear();
+      for (const [id, request] of requestsById) cancel(id, request);
       requestsBySurface.clear();
     },
   };

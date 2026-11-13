@@ -81,6 +81,7 @@ type RendererMessage =
 
 type EngineOptions = Pick<A2UIEngineOptions, "limits" | "onError"> & {
   readonly catalogs: readonly RegisteredCatalog[];
+  readonly functionTimeoutMs?: number;
   readonly onRendererMessage?: (
     message: RendererMessage,
   ) => void | Promise<void>;
@@ -88,6 +89,16 @@ type EngineOptions = Pick<A2UIEngineOptions, "limits" | "onError"> & {
 
 export function createA2UIEngine(options: EngineOptions) {
   const limits = resolveA2UIResourceLimits(options.limits);
+  const functionTimeoutMs = options.functionTimeoutMs ?? 30_000;
+  if (
+    !Number.isInteger(functionTimeoutMs) ||
+    functionTimeoutMs <= 0 ||
+    functionTimeoutMs > 2_147_483_647
+  ) {
+    throw new TypeError(
+      "A2UI functionTimeoutMs must be an integer from 1 to 2147483647",
+    );
+  }
   const catalogs = new Map(
     options.catalogs.map((catalog) => [catalog.id, catalog]),
   );
@@ -137,6 +148,7 @@ export function createA2UIEngine(options: EngineOptions) {
   }
 
   const rendererFunctions = createRendererFunctions(catalogs.values(), {
+    functionTimeoutMs,
     getSurface: (surfaceId) => surfaces.get(surfaceId),
     isDisposed: () => disposed,
     reportFailure: (message, cause) => {
@@ -148,6 +160,7 @@ export function createA2UIEngine(options: EngineOptions) {
     rendererFunctions;
 
   const agentFunctions = createAgentFunctions({
+    functionTimeoutMs,
     getSurface: (surfaceId) => surfaces.get(surfaceId),
     async deliverMessage(message) {
       if (options.onRendererMessage === undefined) {
@@ -351,6 +364,7 @@ export function createA2UIEngine(options: EngineOptions) {
       surfaceId,
       Object.freeze({ ...current, dataModel, revision: current.revision + 1 }),
     );
+    agentFunctions.reconcileSurface(surfaceId);
     surfaceErrors.delete(surfaceId);
     notify(surfaceId);
   }
@@ -588,6 +602,7 @@ export function createA2UIEngine(options: EngineOptions) {
         const { surfaceId } = message.deleteSurface;
         if (surfaces.delete(surfaceId)) {
           agentFunctions.deleteSurface(surfaceId);
+          rendererFunctions.deleteSurface(surfaceId);
           surfaceErrors.delete(surfaceId);
           notify(surfaceId);
         }
@@ -611,6 +626,7 @@ export function createA2UIEngine(options: EngineOptions) {
         surfaceId,
         Object.freeze({ ...current, ...graph, revision: current.revision + 1 }),
       );
+      agentFunctions.reconcileSurface(surfaceId);
       surfaceErrors.delete(surfaceId);
       notify(surfaceId);
     },
@@ -639,11 +655,13 @@ export function createA2UIEngine(options: EngineOptions) {
     },
     dispose(): void {
       disposed = true;
+      const activeSurfaceIds = [...surfaces.keys()];
       surfaces.clear();
       usedSurfaceIds.clear();
       rendererFunctions.dispose();
       agentFunctions.dispose();
       surfaceErrors.clear();
+      for (const surfaceId of activeSurfaceIds) notify(surfaceId);
       listeners.clear();
     },
   });

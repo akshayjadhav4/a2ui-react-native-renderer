@@ -42,9 +42,13 @@ export const FunctionCallSchema = z
   .strict();
 
 export type FunctionCall = z.infer<typeof FunctionCallSchema>;
+export type ResolveFunctionArgument = (
+  argument: unknown,
+  onRead?: (path: string, value: unknown) => void,
+) => unknown;
 export type InvokeFunction = (
   call: FunctionCall,
-  resolveArgument: (argument: unknown) => unknown,
+  resolveArgument: ResolveFunctionArgument,
 ) => unknown;
 export type FunctionContext = "agent" | "action" | "binding";
 
