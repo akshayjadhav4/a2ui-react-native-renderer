@@ -1,11 +1,12 @@
 # Expo Consumer Example
 
-An Expo SDK 57 application that consumes `a2ui-react-native-renderer` through
+An [Expo SDK 58](https://expo.dev/changelog/sdk-58) application that consumes `a2ui-react-native-renderer` through
 its public package exports. The app owns its complete A2UI catalog, presenters,
 fixtures, and placement UI.
 
 ## Run the Network Demo
 
+Use Node.js 22.13+ on the 22 line, 24.3+ on the 24 line, or 26+.
 From the repository root, install and build once:
 
 ```sh
@@ -49,7 +50,7 @@ not a client endpoint. Allow the development port through the computer's
 firewall if needed. `A2UI_DEMO_PORT` changes the server port.
 
 The producer uses cleartext `ws://`. Custom native builds may enforce network
-restrictions; see [React Native networking](https://reactnative.dev/docs/0.86/network)
+restrictions; see [React Native networking](https://reactnative.dev/docs/0.88/network)
 for iOS ATS and Android cleartext configuration. Use app-specific development
 network permissions or put the producer behind a trusted TLS endpoint and
 enter its `wss://` address. Certificates and network permissions belong to the
