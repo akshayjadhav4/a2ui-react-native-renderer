@@ -232,22 +232,10 @@ placement. This lets you use your existing design system.
 
 ## Try the Expo demo
 
-The [example app](./example/expo/README.md) includes local fixtures and a network
-demo for both protocol versions: editable forms, actions, themes, model sharing,
-progressive rendering, and error recovery.
-
-From this repository:
-
-```sh
-pnpm install
-pnpm build
-pnpm --filter a2ui-renderer-example start
-```
-
-Press `i` for iOS or `a` for Android. For **Network demo**, also start
-`pnpm --filter a2ui-demo-server start` in another terminal. See the
-[demo instructions](./example/expo/README.md#run-the-network-demo) for emulator
-and physical-device endpoints.
+The [Expo example](./example/expo/README.md#run-the-chat-demo) opens in
+**Restaurant Demo**, which replays bundled A2UI fixtures for 0.9, 0.9.1, and 1.0.
+The same app can [stream generated UI with Gemini](./example/expo/README.md#gemini)
+using A2UI 1.0 and AG-UI.
 
 ## Reference and contributing
 

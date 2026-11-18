@@ -6,10 +6,11 @@ import {
   type A2UIPresenterProps,
   type A2UIResolvedProps,
 } from "a2ui-react-native-renderer";
-import { Pressable, Text, TextInput, View, useColorScheme } from "react-native";
+import { Pressable, Text, View, useColorScheme } from "react-native";
 import { z } from "zod";
 
 import { createDemoSchemas, FIXTURE_CATALOG_ID } from "./catalog-contract.mjs";
+import { CatalogTextInput } from "./components/catalog-text-input";
 export { FIXTURE_CATALOG_ID };
 const { ThemeSchema, ColumnSchema, TextSchema, InputSchema, ButtonSchema } =
   createDemoSchemas({
@@ -85,23 +86,18 @@ function InputPresenter({ props, theme }: PresenterProps<typeof InputSchema>) {
   const colors = usePalette(theme);
 
   return (
-    <TextInput
-      accessibilityLabel={props.placeholder ?? "A2UI text input"}
-      editable={props.setValue !== undefined}
-      onChangeText={props.setValue}
+    <CatalogTextInput
+      label={props.placeholder ?? "A2UI text input"}
       placeholder={props.placeholder}
-      placeholderTextColor={colors.muted}
-      style={{
-        borderColor: colors.border,
-        borderCurve: "continuous",
-        borderRadius: 12,
-        borderWidth: 1,
-        color: colors.text,
-        fontSize: 17,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-      }}
+      setValue={props.setValue}
       value={props.value ?? ""}
+      appearance={{
+        surface: colors.background,
+        border: colors.border,
+        accent: colors.primary,
+        text: colors.text,
+        muted: colors.muted,
+      }}
     />
   );
 }

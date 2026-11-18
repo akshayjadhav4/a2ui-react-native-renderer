@@ -128,8 +128,9 @@ can load in Node; the app's own catalog module must also be compatible with
 that environment. Native presenters can be attached separately or the app can
 export a schema artifact during a compatible build step.
 
-`example/server` and the Expo WebSocket client demonstrate app-owned transport.
-They are outside the published package and the renderer's dependency graph.
+The [Expo example](../example/expo/README.md) replays local fixtures and streams
+generated UI over AG-UI through an Expo Router endpoint. The application owns
+both message sources.
 
 ## Engine Ownership And Surface Placement
 

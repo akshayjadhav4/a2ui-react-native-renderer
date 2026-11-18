@@ -1,5 +1,5 @@
-import { RendererShowcase } from "../components/renderer-showcase";
+import { AgentChat } from "../replay/chat-screen";
 
 export default function HomeScreen() {
-  return <RendererShowcase />;
+  return <AgentChat />;
 }

@@ -70,16 +70,17 @@
     "prepublishOnly": "node scripts/assert-release-ready.mjs && pnpm release:check",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.type-tests.json --noEmit",
     "lint": "eslint src --max-warnings=0",
-    "format": "prettier --write src test scripts package.json tsconfig.json tsconfig.type-tests.json eslint.config.mjs README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md RELEASING.md docs",
-    "format:check": "prettier --check src test scripts package.json tsconfig.json tsconfig.type-tests.json eslint.config.mjs README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md RELEASING.md docs",
+    "format": "prettier --write src test example/expo/test scripts package.json tsconfig.json tsconfig.type-tests.json eslint.config.mjs README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md RELEASING.md docs",
+    "format:check": "prettier --check src test example/expo/test scripts package.json tsconfig.json tsconfig.type-tests.json eslint.config.mjs README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md RELEASING.md docs",
     "example:typecheck": "pnpm --filter a2ui-renderer-example typecheck",
     "example:check": "pnpm example:typecheck && pnpm --filter a2ui-renderer-example lint",
+    "example:test": "pnpm build && pnpm --filter a2ui-renderer-example test",
     "example:export": "pnpm build && pnpm --filter a2ui-renderer-example export",
     "test": "pnpm build && node --test test/unit/*.test.mjs test/integration/*.test.mjs",
     "test:coverage": "pnpm build && node --test --experimental-test-coverage test/unit/*.test.mjs test/integration/*.test.mjs",
     "pack:check": "pnpm build && node scripts/pack-check.mjs",
     "consumer:smoke": "pnpm build && node scripts/consumer-smoke.mjs",
-    "release:check": "pnpm build && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm pack:check && pnpm consumer:smoke"
+    "release:check": "pnpm build && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm example:test && pnpm pack:check && pnpm consumer:smoke"
   },
   "peerDependencies": {
     "react": ">=18.2",
