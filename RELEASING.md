@@ -54,7 +54,7 @@ approval automatically. Reaudit affected sections if the candidate changes.
 3. Move the relevant `CHANGELOG.md` entries from `[Unreleased]` to a dated
    heading matching that approved version and release date. Update the
    version/license assertions in `scripts/pack-check.mjs` when approved metadata
-   changes: they currently protect the `1.0.0` / Apache-2.0 candidate values.
+   changes: they currently protect the `2.0.0` / Apache-2.0 candidate values.
    The publish readiness guard currently accepts stable versions only;
    prerelease publishing needs a separately reviewed guard/test update.
 
@@ -63,6 +63,8 @@ approval automatically. Reaudit affected sections if the candidate changes.
    ```sh
    pnpm install --frozen-lockfile
    pnpm release:check
+   pnpm example:check
+   pnpm audit
    ```
 
 5. Review the real packed artifact:
@@ -82,6 +84,34 @@ approval automatically. Reaudit affected sections if the candidate changes.
    ```sh
    git status --short
    ```
+
+   Keep installed agent skills local. Exclude `.agents/` and `skills-lock.json`
+   through `.git/info/exclude` so they neither enter commits nor prevent the
+   clean-worktree publish guard from checking the release.
+
+## 2.0 Compatibility Review
+
+- npm package version `2.0.0` makes A2UI protocol `1.0` the default API.
+  These are separate version numbers. `/v1` pins the protocol API explicitly.
+- Existing protocol 0.9 and 0.9.1 apps must move imports to `/v0_9` and test
+  helpers to `/v0_9/testing` before upgrading. Review `docs/migration.md`.
+- Confirm the candidate tarball builds in both isolated Expo and bare React
+  Native consumers on iOS and Android. `release:check` exercises these paths.
+- Review current dependency advisories separately from renderer bundle contents.
+  The library declares peer dependencies; the example and development tools
+  still have their own dependency graph and security maintenance requirements.
+  The 2026-12-03 audit has no critical findings after the workspace fixes, but
+  retains 43 high findings across eight package names. In particular, the Zod
+  peer range remains on 3.x while
+  [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
+  lists a fix in 4.6.6. Resolve or document a verified mitigation for this parsing
+  resource-exhaustion advisory before publishing; a successful build gate alone
+  does not clear the security review. Track the remaining tooling/example
+  findings with their dependency paths rather than suppressing the audit.
+- Repeat the native Replay flows for all three protocols and a live Gemini form
+  submission on the candidate. Check VoiceOver/TalkBack behavior and Replay with
+  the agent endpoint unavailable. Production JS bundle checks do not exercise
+  native layout, assistive technologies, or live provider behavior.
 
 ## Publish
 

@@ -5,6 +5,32 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-03
+
+### Breaking changes
+
+- The root and `/v1` exports use A2UI 1.0. Move existing 0.9 and 0.9.1 imports
+  to `a2ui-react-native-renderer/v0_9` and legacy test helpers to `/v0_9/testing`.
+- The default API uses `onRendererMessage`, 1.0 binding syntax and catalogs,
+  optional surface catalog defaults, renderer metadata, and function caller rules.
+  See the migration guide for the wire and API changes.
+
+### Added
+
+- A2UI 1.0 catalog authoring, surface rendering, hooks, metadata, and both function
+  call directions through the public native API.
+- Node-side 1.0 catalog export through `exportA2UIV1CatalogSchema` from
+  `a2ui-react-native-renderer/catalog-schema`.
+- Expo playground with fixture-backed Replay for all three wire versions and
+  Gemini-generated A2UI 1.0 streamed through AG-UI.
+
+### Fixed
+
+- Fresh Expo demo builds now apply the Worklets-recommended Metro patch for
+  generated worklet files. This tooling patch is local to the example workspace;
+  renderer consumers do not need Worklets or the patch.
+- Workspace tooling resolves patched `cross-spawn` and `shell-quote` versions.
+
 ## [1.0.0] - 2026-10-15
 
 ### Breaking changes
