@@ -4,6 +4,15 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
+overrides:
+  cross-spawn@>=7.0.0 <7.1.0: 7.1.0
+  shell-quote@<1.11.0: 1.11.0
+
+patchedDependencies:
+  metro@0.87.1:
+    hash: c03a2be554db2a65955de8425f31d13e749d4a0db0952cce937a20c54c68d4d4
+    path: patches/metro@0.87.1.patch
+
 importers:
 
   .:
@@ -2210,8 +2219,8 @@ packages:
   cross-fetch@3.2.0:
     resolution: {integrity: sha512-Q+xVJLoGOeIMXZmbUK4HYk+69cQH6LudR0Vu/pRm2YlU/hDV9CiS0gKUMaWY5f2NeUH9C1nV3bsTlCo0FsTV1Q==}
 
-  cross-spawn@7.0.6:
-    resolution: {integrity: sha512-uV2QOWP2nWzsy2aMp8aRibhi9dlzF5Hgh5SHaB9OiTGEyDTiJJyx0uy51QXdyWbtAHNua4XJzUKca3OzKUd3vA==}
+  cross-spawn@7.1.0:
+    resolution: {integrity: sha512-/PHUIV1x/hZLpJN8KmyV2aYkT8pll4RjQ59TmhwkL/9B4HdOtlBQ2pos6iB2cfVRzpGHk3HXlRa8sdVYrPjIYw==}
     engines: {node: '>= 8'}
 
   css-in-js-utils@3.1.0:
@@ -4063,8 +4072,8 @@ packages:
     resolution: {integrity: sha512-7++dFhtcx3353uBaq8DDR4NuxBetBzC7ZQOhmTQInHEd6bSrXdiEyzCvG07Z44UYdLShWUyXt5M/yhz8ekcb1A==}
     engines: {node: '>=8'}
 
-  shell-quote@1.10.0:
-    resolution: {integrity: sha512-w1aiOKwKuRgtwAReIIj89puqg+I7GvX4IbLrvmhXbzQsj1+Zwi4VO3+fa6ZF91TWSjIxoEkKnMeHcLEODK5ZXA==}
+  shell-quote@1.11.0:
+    resolution: {integrity: sha512-JdxDPD0DBTyu08pq0kPC0xSNet/qsU07qT6IsX1AS8oO2ICNRY4ldNa8OAI6PuwAH8tG3lxEhbqmyp4Dw4036g==}
     engines: {node: '>= 0.4'}
 
   side-channel-list@1.0.1:
@@ -5770,7 +5779,7 @@ snapshots:
 
   '@expo/metro@58.0.0':
     dependencies:
-      metro: 0.87.1
+      metro: 0.87.1(patch_hash=c03a2be554db2a65955de8425f31d13e749d4a0db0952cce937a20c54c68d4d4)
       metro-babel-transformer: 0.87.1
       metro-cache: 0.87.1
       metro-cache-key: 0.87.1
@@ -5868,7 +5877,7 @@ snapshots:
 
   '@expo/spawn-async@1.8.0':
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.0
 
   '@expo/sudo-prompt@9.3.2': {}
 
@@ -6264,7 +6273,7 @@ snapshots:
       commander: 12.1.0
       debug: 4.4.3
       invariant: 2.2.4
-      metro: 0.87.1
+      metro: 0.87.1(patch_hash=c03a2be554db2a65955de8425f31d13e749d4a0db0952cce937a20c54c68d4d4)
       semver: 7.8.5
     optionalDependencies:
       '@react-native/metro-config': 0.88.1(@babel/core@7.29.7)
@@ -6277,7 +6286,7 @@ snapshots:
 
   '@react-native/debugger-shell@0.88.1':
     dependencies:
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.0
       debug: 4.4.3
       fb-dotslash: 0.5.8
     transitivePeerDependencies:
@@ -7091,7 +7100,7 @@ snapshots:
     transitivePeerDependencies:
       - encoding
 
-  cross-spawn@7.0.6:
+  cross-spawn@7.1.0:
     dependencies:
       path-key: 3.1.1
       shebang-command: 2.0.0
@@ -7479,7 +7488,7 @@ snapshots:
       '@humanwhocodes/retry': 0.4.3
       '@types/estree': 1.0.9
       ajv: 6.15.0
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.0
       debug: 4.4.3
       escape-string-regexp: 4.0.0
       eslint-scope: 9.1.2
@@ -7517,7 +7526,7 @@ snapshots:
       '@types/estree': 1.0.9
       ajv: 6.15.0
       chalk: 4.1.2
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.0
       debug: 4.4.3
       escape-string-regexp: 4.0.0
       eslint-scope: 8.4.0
@@ -8466,7 +8475,7 @@ snapshots:
       connect: 3.7.0
       flow-enums-runtime: 0.0.6
       jest-validate: 29.7.0
-      metro: 0.87.1
+      metro: 0.87.1(patch_hash=c03a2be554db2a65955de8425f31d13e749d4a0db0952cce937a20c54c68d4d4)
       metro-cache: 0.87.1
       metro-core: 0.87.1
       metro-runtime: 0.87.1
@@ -8551,7 +8560,7 @@ snapshots:
       '@babel/parser': 7.29.7
       '@babel/types': 7.29.7
       flow-enums-runtime: 0.0.6
-      metro: 0.87.1
+      metro: 0.87.1(patch_hash=c03a2be554db2a65955de8425f31d13e749d4a0db0952cce937a20c54c68d4d4)
       metro-babel-transformer: 0.87.1
       metro-cache: 0.87.1
       metro-cache-key: 0.87.1
@@ -8564,7 +8573,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  metro@0.87.1:
+  metro@0.87.1(patch_hash=c03a2be554db2a65955de8425f31d13e749d4a0db0952cce937a20c54c68d4d4):
     dependencies:
       '@babel/code-frame': 7.29.7
       '@babel/core': 7.29.7
@@ -8922,7 +8931,7 @@ snapshots:
 
   react-devtools-core@6.1.5:
     dependencies:
-      shell-quote: 1.10.0
+      shell-quote: 1.11.0
       ws: 7.5.13
     transitivePeerDependencies:
       - bufferutil
@@ -8959,7 +8968,7 @@ snapshots:
       arktype: 2.2.3
       babel-plugin-syntax-hermes-parser: 0.34.0
       browserslist: 4.28.6
-      cross-spawn: 7.0.6
+      cross-spawn: 7.1.0
       dedent: 1.7.2
       del: 8.0.1
       escape-string-regexp: 5.0.0
@@ -9322,7 +9331,7 @@ snapshots:
 
   shebang-regex@3.0.0: {}
 
-  shell-quote@1.10.0: {}
+  shell-quote@1.11.0: {}
 
   side-channel-list@1.0.1:
     dependencies:

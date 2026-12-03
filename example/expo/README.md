@@ -69,9 +69,9 @@ fresh surface ID per turn and generates interactive replies from the current
 surface data.
 
 The app registers its own component schemas and presenters. Restaurant Demo 0.9 and
-0.9.1 use the public package root with schemas for the legacy binding syntax.
-Restaurant Demo 1.0 uses an example-only bridge to the built 1.0 engine until the
-public `a2ui-react-native-renderer/v1` entry point lands.
+0.9.1 use the public `/v0_9` entry with schemas for the legacy binding syntax.
+Restaurant Demo 1.0 and Gemini use the public
+`a2ui-react-native-renderer/v1` entry. The package root exposes the same 1.0 API.
 
 ## Renderer Showcase
 
@@ -98,3 +98,11 @@ no Metro alias to package source.
 
 The workspace dependency is intentional for this source example. Package
 tarball installation is verified separately by the consumer smoke tests.
+
+The chat's Streamdown dependency uses Worklets Bundle Mode. The workspace applies
+`patches/metro@0.87.1.patch`, adapted from the
+[Worklets setup recommendation](https://docs.swmansion.com/react-native-worklets/docs/bundleMode/setup/),
+so Metro can transform worklet modules generated after its initial file scan.
+Run installs from the repository root to apply the patch. The packed-consumer
+checks copy this same policy and clear Metro's cache before each platform export.
+The renderer package itself does not depend on Worklets or require this patch.
