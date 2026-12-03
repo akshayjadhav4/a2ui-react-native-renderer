@@ -1,5 +1,10 @@
 # Catalogs
 
+The detailed examples below cover the legacy 0.9 family through
+`a2ui-react-native-renderer/v0_9`. For A2UI 1.0, use the root or `/v1`
+with the [current public API](./api.md#a2ui-10) and
+[migration guide](./migration.md#upgrading-to-npm-20).
+
 A catalog is the consuming application's explicit allowlist of native A2UI
 capabilities. The package provides catalog contracts but no component catalog.
 

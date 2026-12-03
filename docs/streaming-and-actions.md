@@ -1,5 +1,10 @@
 # Streaming And Actions
 
+The detailed examples below cover the legacy 0.9 family through
+`a2ui-react-native-renderer/v0_9`. For A2UI 1.0, use the root or `/v1`
+with the [current public API](./api.md#a2ui-10) and
+[migration guide](./migration.md#upgrading-to-npm-20).
+
 The renderer processes A2UI messages; it does not own the stream carrying them.
 AG-UI, HTTP, WebSocket, SSE, local fixtures, and on-device inference can all feed
 the same engine.
@@ -57,7 +62,7 @@ import {
   type A2UIMessage,
   type A2UIRendererError,
   type A2UIUserAction,
-} from "a2ui-react-native-renderer";
+} from "a2ui-react-native-renderer/v0_9";
 
 type DisplayItem =
   | { kind: "surface"; id: string; surfaceId: string }

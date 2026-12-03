@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { DynamicStringSchema } from "../../../../lib/module/protocol/v1_0/bindings.js";
+import { A2UIDynamicStringSchema as DynamicStringSchema } from "a2ui-react-native-renderer/v1";
 
-/** @type {readonly import("../../../../lib/typescript/protocol/v1_0/functions.js").FunctionDefinition[]} */
+/** @type {readonly import("a2ui-react-native-renderer/v1").A2UIFunctionDefinition[]} */
 export const replayFunctions = [
   {
     name: "validPreference",
@@ -39,7 +39,7 @@ export const replayFunctions = [
   },
 ];
 
-/** @param {import("../../../../lib/typescript/protocol/v1_0/wireSchemas.js").CallAgentFunctionMessage["callAgentFunction"]} request */
+/** @param {import("a2ui-react-native-renderer/v1").CallAgentFunctionMessage["callAgentFunction"]} request */
 export function replayAvailability({ functionCallId, callFunction }) {
   const text = callFunction.args?.text;
   const unavailable =

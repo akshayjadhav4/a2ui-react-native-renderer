@@ -10,7 +10,7 @@ import {
   DEFAULT_A2UI_RESOURCE_LIMITS,
   createA2UIEngine,
   defineA2UICatalog,
-} from "../../lib/module/index.js";
+} from "../../lib/module/v0_9.js";
 import { validateComponentUpdate } from "../../lib/module/validation/validateGraph.js";
 import { measureSerializedBytes } from "../../lib/module/validation/limits.js";
 

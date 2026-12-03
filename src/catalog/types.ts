@@ -1,3 +1,4 @@
+import type { ResolvedProps } from "./resolvePropTypes.js";
 import type { ReactNode } from "react";
 import type { z } from "zod";
 
@@ -18,33 +19,15 @@ export interface A2UIResolvedChild {
   readonly basePath: string;
 }
 
-type A2UIDynamicWireValue = A2UIDataBindingValue | A2UIFunctionCallValue;
-
-type A2UIResolvedProp<Value> = [NonNullable<Value>] extends [A2UIAction]
-  ? Value
-  : [NonNullable<Value>] extends [A2UIChildList]
-    ? readonly A2UIResolvedChild[] | Extract<Value, undefined>
-    : A2UIDataBindingValue extends NonNullable<Value>
-      ? A2UIResolvedLiteral<Exclude<Value, A2UIDynamicWireValue>> | undefined
-      : A2UIResolvedLiteral<Value>;
-
-type A2UIResolvedLiteral<Value> = Value extends readonly (infer Item)[]
-  ? readonly A2UIResolvedProp<Item>[]
-  : Value extends object
-    ? A2UIResolvedProps<Value>
-    : Value;
-
-type A2UIBindingSetters<Props extends object> = {
-  readonly [
-    Key in keyof Props as A2UIDataBindingValue extends NonNullable<Props[Key]>
-      ? `set${Capitalize<string & Key>}`
-      : never
-  ]?: (value: Exclude<Props[Key], A2UIDynamicWireValue | undefined>) => void;
-};
-
-export type A2UIResolvedProps<Props extends object> = {
-  readonly [Key in keyof Props]: A2UIResolvedProp<Props[Key]>;
-} & A2UIBindingSetters<Props>;
+export type A2UIResolvedProps<Props extends object> = ResolvedProps<
+  Props,
+  {
+    binding: A2UIDataBindingValue;
+    call: A2UIFunctionCallValue;
+    action: A2UIAction;
+    children: A2UIChildList;
+  }
+>;
 
 export type A2UIChildRenderer = (
   componentId: string,

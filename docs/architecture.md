@@ -1,6 +1,7 @@
 # Architecture
 
-The package has one job: process A2UI v0.9 and v0.9.1 messages and render their
+The package processes A2UI 1.0 at the root and `/v1`, plus v0.9 and v0.9.1
+through `/v0_9`, and renders their
 surfaces through a consumer-owned native catalog.
 
 ```text
@@ -36,7 +37,7 @@ configuration.
 
 ### Protocol Core
 
-The core parses v0.9 and v0.9.1 messages, validates each transition against the
+Each version-specific core parses its protocol messages, validates each transition against the
 application's catalog, and publishes immutable surface snapshots. It contains
 only the protocol behavior the native renderer needs: lifecycle, component
 graphs, data models, bindings, and action values. React does not own a second
@@ -94,8 +95,8 @@ frame-time guarantee. Public APIs and protocol notifications remain unchanged.
 - A surface update does not notify unrelated surface subscribers.
 - Action context is resolved from the latest data model at dispatch time.
 - Production failures still reach `onError` even when no fallback is visible.
-- No network, model, chat, persistence, timer, or background task is owned by
-  the package.
+- The host owns network, model, chat, and persistence. The 1.0 engine owns
+  function request correlation and timeout timers and retires them on disposal.
 
 ## Dependency Boundary
 

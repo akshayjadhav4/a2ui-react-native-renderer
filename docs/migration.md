@@ -1,5 +1,39 @@
 # Migration Guide
 
+## Upgrading to npm 2.0
+
+The root import now selects A2UI 1.0. The explicit `/v1` entry exports the same
+values and types. For agents still sending `v0.9` or `v0.9.1`, update the import
+from `a2ui-react-native-renderer` to `a2ui-react-native-renderer/v0_9`. Use
+`a2ui-react-native-renderer/v0_9/testing` for the legacy test harness.
+Both older wire versions continue to use the shared legacy implementation.
+
+To adopt protocol 1.0, import from the root or `/v1` and update the agent and
+catalog together. The public entry selects the protocol API for that connection.
+
+| Existing 0.9 API or payload                  | A2UI 1.0                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------- |
+| `version: "v0.9"` or `"v0.9.1"`              | `version: "1.0"`                                                        |
+| Dynamic `{path: "/name"}` and `{call: "fn"}` | `{"@path": "/name"}` and `{"@call": "fn"}`                              |
+| Required surface `catalogId`                 | Optional default, with node `@catalogId` overrides                      |
+| Separate initial component and data updates  | Optional inline `components` and `dataModel` in `createSurface`         |
+| Missing update value deletes data            | Required `value`, with `null` deleting the target                       |
+| `createSurface.theme` and `themeSchema`      | Host-owned styling                                                      |
+| Function `returns`                           | `returnType`, caller policy and optional user-activation requirement    |
+| Engine `onAction`                            | `onRendererMessage` receiving an action, error, call or result envelope |
+| `getClientDataModel`                         | `getRendererDataModel` and `getRendererCapabilities`                    |
+| `exportA2UICatalogSchema`                    | `exportA2UIV1CatalogSchema` from `/catalog-schema`                      |
+
+The host owns transport, connection lifetime and destination selection for shared
+data. Use a fresh engine when the connection retires. Catalogs are app-owned and
+style native controls. `@checks` and `@accessibility` resolve through the engine
+and must be applied by the presenters. Repeated items can use `@index`.
+Renderer and agent function calls use correlated IDs and retire on deletion,
+changed inputs, timeout, or engine disposal. Read the [1.0 API](./api.md#a2ui-10)
+for the callback and function authorization contracts.
+
+## Earlier migration to npm 1.0
+
 This guide covers upgrading from `a2ui-react-native-renderer` 0.1.x to 1.0.0,
 and moving from an app-local or simplified `spec` renderer. Existing package
 users should review the binding, progressive rendering, batch recovery, and

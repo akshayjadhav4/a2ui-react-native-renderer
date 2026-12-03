@@ -1,7 +1,7 @@
 import { HttpAgent } from "@ag-ui/client";
 import { A2UI_MESSAGE } from "./stream.mjs";
 
-/** @typedef {Pick<import("../../../../lib/typescript/protocol/v1_0/actions.js").ActionMessage["action"], "name" | "surfaceId" | "sourceComponentId" | "context">} GeminiAction */
+/** @typedef {Pick<import("a2ui-react-native-renderer/v1").A2UIUserAction["action"], "name" | "surfaceId" | "sourceComponentId" | "context">} GeminiAction */
 
 export class AgentRunError extends Error {
   /** @param {string | undefined} code */

@@ -2,24 +2,14 @@ import {
   A2UIActionSchema,
   A2UIDynamicStringSchema,
   A2UIDynamicValueSchema,
-} from "a2ui-react-native-renderer";
+} from "a2ui-react-native-renderer/v0_9";
 import { z } from "zod";
-import { ActionSchema } from "../../../../lib/module/protocol/v1_0/actions.js";
-import { ChildListSchema as childListSchema } from "../../../../lib/module/protocol/v0_9/commonSchemas.js";
 import {
-  DynamicStringSchema as dynamicStringSchema,
-  DynamicValueSchema,
-} from "../../../../lib/module/protocol/v1_0/bindings.js";
-
-// Structural child lists have the same wire shape in 0.9 and 1.0.
-const ChildListSchema =
-  /** @type {typeof import("../../../../lib/typescript/protocol/v0_9/commonSchemas.js").ChildListSchema} */ (
-    childListSchema
-  );
-const DynamicStringSchema =
-  /** @type {typeof import("../../../../lib/typescript/protocol/v1_0/bindings.js").DynamicStringSchema} */ (
-    dynamicStringSchema
-  );
+  A2UIActionSchema as ActionSchema,
+  A2UIChildListSchema as ChildListSchema,
+  A2UIDynamicStringSchema as DynamicStringSchema,
+  A2UIDynamicValueSchema as DynamicValueSchema,
+} from "a2ui-react-native-renderer/v1";
 
 export const PLACE_CATALOG_ID = "urn:example:a2ui:places";
 export const REPLAY_CATALOG_ID = "urn:example:a2ui:replay";

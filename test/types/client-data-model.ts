@@ -4,7 +4,7 @@ import {
   defineA2UICatalog,
   type A2UIClientDataModel,
   type A2UISurfaceSnapshot,
-} from "a2ui-react-native-renderer";
+} from "a2ui-react-native-renderer/v0_9";
 
 const catalog = defineA2UICatalog({
   id: "metadata",

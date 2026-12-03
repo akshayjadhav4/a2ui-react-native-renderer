@@ -20,7 +20,7 @@ import {
   defineA2UICatalog,
   defineA2UIComponent,
   defineA2UIFunction,
-} from "../../lib/module/index.js";
+} from "../../lib/module/v0_9.js";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

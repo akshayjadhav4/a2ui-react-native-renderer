@@ -5,7 +5,7 @@ import Ajv2020 from "ajv/dist/2020.js";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
 import { z } from "zod";
-import { defineA2UICatalog } from "../../lib/module/index.js";
+import { defineA2UICatalog } from "../../lib/module/v0_9.js";
 import { ActionSchema } from "../../lib/module/protocol/v1_0/actions.js";
 import { DynamicStringSchema } from "../../lib/module/protocol/v1_0/bindings.js";
 import { createA2UIEngine } from "../../lib/module/protocol/v1_0/core.js";

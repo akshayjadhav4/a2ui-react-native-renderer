@@ -3,11 +3,11 @@ import {
   createA2UITestHarness,
   type A2UITestHarness,
   type A2UITestHarnessOptions,
-} from "a2ui-react-native-renderer/testing";
+} from "a2ui-react-native-renderer/v0_9/testing";
 import {
   defineA2UICatalog,
   type A2UIUserAction,
-} from "a2ui-react-native-renderer";
+} from "a2ui-react-native-renderer/v0_9";
 
 const catalog = defineA2UICatalog({
   id: "urn:test:harness",

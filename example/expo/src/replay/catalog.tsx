@@ -3,7 +3,14 @@ import {
   defineA2UICatalog,
   type A2UIPresenterProps,
   type A2UIResolvedProps,
-} from "a2ui-react-native-renderer";
+} from "a2ui-react-native-renderer/v0_9";
+import {
+  defineA2UICatalog as defineCurrentCatalog,
+  type A2UIPresenterProps as CurrentPresenterProps,
+  type A2UIResolvedProps as CurrentResolvedProps,
+  type A2UIAccessibility,
+  type A2UIValidationState,
+} from "a2ui-react-native-renderer/v1";
 import { createContext, useContext, useEffect } from "react";
 import {
   Pressable,
@@ -31,18 +38,27 @@ export const ReplayListScrollContext = createContext<(active: boolean) => void>(
 );
 
 type CardProps =
-  | A2UIResolvedProps<z.output<typeof replaySchemas.Card>>
+  | CurrentResolvedProps<z.output<typeof replaySchemas.Card>>
   | A2UIResolvedProps<z.output<typeof legacyReplaySchemas.Card>>;
 
 function RestaurantCard({
   props,
-  dispatch,
+  onChoose,
+  onFocus,
+  actionName,
   theme,
   validation,
   accessibility,
-}: A2UIPresenterProps<CardProps>) {
+}: {
+  props: Omit<CardProps, "action" | "focusAction">;
+  onChoose?: (() => void) | undefined;
+  onFocus?: (() => void) | undefined;
+  actionName?: string | undefined;
+  theme?: Readonly<Record<string, unknown>> | undefined;
+  validation?: A2UIValidationState | undefined;
+  accessibility?: A2UIAccessibility | undefined;
+}) {
   const colors = useChatColors();
-  const { action, focusAction } = props;
   const selected =
     props.placeId !== undefined && props.placeId === props.selectedPlaceId;
   const title = typeof props.name === "string" ? props.name : undefined;
@@ -50,7 +66,7 @@ function RestaurantCard({
     <Host
       matchContents={{ vertical: true }}
       ignoreSafeArea="all"
-      pointerEvents={focusAction ? "none" : "auto"}
+      pointerEvents={onFocus ? "none" : "auto"}
     >
       <Column spacing={6}>
         <Text
@@ -101,13 +117,13 @@ function RestaurantCard({
         },
       ]}
     >
-      {focusAction ? (
+      {onFocus ? (
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={title}
           accessibilityHint="Shows this place on the map"
           accessibilityState={{ selected }}
-          onPress={() => dispatch(focusAction)}
+          onPress={onFocus}
           style={({ pressed }) => [styles.cardBody, pressed && styles.pressed]}
         >
           {content}
@@ -115,7 +131,7 @@ function RestaurantCard({
       ) : (
         <View style={styles.cardBody}>{content}</View>
       )}
-      {action && "event" in action && (
+      {onChoose && (
         <Host
           matchContents
           ignoreSafeArea="all"
@@ -125,11 +141,11 @@ function RestaurantCard({
           <Button
             label={
               accessibility?.label ??
-              (action.event.name === "dismiss" ? "Dismiss" : "Choose")
+              (actionName === "dismiss" ? "Dismiss" : "Choose")
             }
             variant="text"
             disabled={validation?.isValid === false}
-            onPress={() => dispatch(action)}
+            onPress={onChoose}
           />
         </Host>
       )}
@@ -137,11 +153,56 @@ function RestaurantCard({
   );
 }
 
+function CurrentRestaurantCard({
+  props,
+  dispatch,
+  ...rest
+}: CurrentPresenterProps<
+  CurrentResolvedProps<z.output<typeof replaySchemas.Card>>
+>) {
+  const { action, focusAction } = props;
+  return (
+    <RestaurantCard
+      {...rest}
+      props={props}
+      onFocus={focusAction && (() => dispatch(focusAction))}
+      onChoose={
+        action && "event" in action ? () => dispatch(action) : undefined
+      }
+      actionName={action && "event" in action ? action.event.name : undefined}
+    />
+  );
+}
+
+function LegacyRestaurantCard({
+  props,
+  dispatch,
+  ...rest
+}: A2UIPresenterProps<
+  A2UIResolvedProps<z.output<typeof legacyReplaySchemas.Card>>
+>) {
+  const { action, focusAction } = props;
+  return (
+    <RestaurantCard
+      {...rest}
+      props={props}
+      onFocus={focusAction && (() => dispatch(focusAction))}
+      onChoose={
+        action && "event" in action ? () => dispatch(action) : undefined
+      }
+      actionName={action && "event" in action ? action.event.name : undefined}
+    />
+  );
+}
+
 type PlaceListProps = A2UIResolvedProps<
   z.output<typeof replaySchemas.PlaceList>
 >;
 
-function PlaceList({ props, renderChild }: A2UIPresenterProps<PlaceListProps>) {
+function PlaceList({
+  props,
+  renderChild,
+}: Pick<A2UIPresenterProps<PlaceListProps>, "props" | "renderChild">) {
   const colors = useChatColors();
   const setScrollingResults = useContext(ReplayListScrollContext);
   useEffect(() => () => setScrollingResults(false), [setScrollingResults]);
@@ -199,10 +260,10 @@ const styles = StyleSheet.create({
 });
 
 type PreferenceProps =
-  | A2UIResolvedProps<z.output<typeof replaySchemas.Preference>>
+  | CurrentResolvedProps<z.output<typeof replaySchemas.Preference>>
   | A2UIResolvedProps<z.output<typeof legacyReplaySchemas.Preference>>;
 
-function PreferenceField({ props }: A2UIPresenterProps<PreferenceProps>) {
+function PreferenceField({ props }: { props: PreferenceProps }) {
   const { setValue } = props as PreferenceProps & {
     setValue?: (value: string) => void;
   };
@@ -219,10 +280,9 @@ function PreferenceField({ props }: A2UIPresenterProps<PreferenceProps>) {
 
 function PlaceMapPresenter({
   props,
-}: A2UIPresenterProps<{
-  places?: unknown;
-  selectedPlaceId: unknown;
-}>) {
+}: {
+  props: { places?: unknown; selectedPlaceId: unknown };
+}) {
   const parsed = placeSchema.array().safeParse(props.places);
   const selectedPlaceId =
     typeof props.selectedPlaceId === "string"
@@ -240,7 +300,7 @@ function PlaceMapPresenter({
   ) : null;
 }
 
-export const replayCatalog = defineA2UICatalog({
+export const replayCatalog = defineCurrentCatalog({
   id: REPLAY_CATALOG_ID,
   components: {
     Column: {
@@ -259,7 +319,7 @@ export const replayCatalog = defineA2UICatalog({
     },
     Card: {
       schema: replaySchemas.Card,
-      presenter: RestaurantCard,
+      presenter: CurrentRestaurantCard,
     },
   },
 });
@@ -268,8 +328,15 @@ export const legacyReplayCatalog = defineA2UICatalog({
   id: REPLAY_CATALOG_ID,
   themeSchema: replayTheme,
   components: {
-    Column: replayCatalog.components.Column,
-    PlaceList: replayCatalog.components.PlaceList,
+    Column: {
+      schema: replaySchemas.Column,
+      presenter: ({ props, renderChild }) => (
+        <View style={{ gap: 10 }}>
+          {props.children.map((child) => renderChild(child.id, child.basePath))}
+        </View>
+      ),
+    },
+    PlaceList: { schema: replaySchemas.PlaceList, presenter: PlaceList },
     PlaceMap: {
       schema: legacyReplaySchemas.PlaceMap,
       presenter: PlaceMapPresenter,
@@ -278,7 +345,7 @@ export const legacyReplayCatalog = defineA2UICatalog({
       schema: legacyReplaySchemas.Preference,
       presenter: PreferenceField,
     },
-    Card: { schema: legacyReplaySchemas.Card, presenter: RestaurantCard },
+    Card: { schema: legacyReplaySchemas.Card, presenter: LegacyRestaurantCard },
   },
 });
 
@@ -290,7 +357,7 @@ export const replayV1Catalog = {
   },
 };
 
-export const placeCatalog = defineA2UICatalog({
+export const placeCatalog = defineCurrentCatalog({
   id: PLACE_CATALOG_ID,
   components: { PlaceMap: replayCatalog.components.PlaceMap },
 });

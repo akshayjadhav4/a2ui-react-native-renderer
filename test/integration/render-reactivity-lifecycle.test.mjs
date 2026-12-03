@@ -7,7 +7,7 @@ import {
   A2UIComponentIdSchema,
   A2UIDynamicStringSchema,
   A2UISurface,
-} from "../../lib/module/index.js";
+} from "../../lib/module/v0_9.js";
 import { fixture, initialData, template } from "./helpers/reactivity.mjs";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

@@ -5,7 +5,7 @@ import {
   defineA2UICatalog,
   type A2UIPresenterProps,
   type A2UIResolvedProps,
-} from "a2ui-react-native-renderer";
+} from "a2ui-react-native-renderer/v0_9";
 import { Pressable, Text, View, useColorScheme } from "react-native";
 import { z } from "zod";
 

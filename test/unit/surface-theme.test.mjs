@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
-import { createA2UIEngine, defineA2UICatalog } from "../../lib/module/index.js";
+import { createA2UIEngine, defineA2UICatalog } from "../../lib/module/v0_9.js";
 
 const components = {
   Label: { schema: z.object({ text: z.string() }), presenter: () => null },

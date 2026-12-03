@@ -7,7 +7,7 @@ import {
 import {
   defineA2UICatalog,
   defineA2UIComponent,
-} from "a2ui-react-native-renderer";
+} from "a2ui-react-native-renderer/v0_9";
 
 const catalog = defineA2UICatalog({
   id: "https://example.com/a2ui/catalog/v1",

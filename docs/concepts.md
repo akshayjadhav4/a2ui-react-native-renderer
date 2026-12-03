@@ -30,9 +30,12 @@ your backend → your transport → A2UI messages → engine
 
 ## Messages And Surfaces
 
-Both A2UI `v0.9` and `v0.9.1` are supported:
+A2UI `1.0` is the default API, also available through `/v1`. Protocols `v0.9`
+and `v0.9.1` remain supported through `/v0_9`.
 
-- `createSurface` starts a surface using a registered `catalogId`.
+- `createSurface` starts a surface, optionally supplying initial components and
+  data in 1.0. Its `catalogId` selects an optional default catalog in 1.0 and is
+  required in the legacy protocols.
 - `updateComponents` supplies or replaces component definitions.
 - `updateDataModel` updates data that components can bind to.
 - `deleteSurface` removes the surface.
@@ -51,11 +54,15 @@ Pair each component schema with a presenter using `defineA2UICatalog` and,
 optionally, `defineA2UIComponent`. Register only capabilities your app permits.
 Presenters are ordinary React components and may use your existing design system.
 
-The incoming component name must match a catalog entry, and
-`createSurface.catalogId` must match the catalog's ID. The catalog's own version
+The incoming component name must match a registered catalog entry. In 1.0,
+components can use `@catalogId` to select a catalog or inherit the surface's
+default `catalogId`. A supplied catalog ID must match a registered catalog.
+The catalog's own version
 suffix, such as `:v1`, is separate from the message's A2UI protocol version.
 
-`exportA2UICatalogSchema` derives a JSON Schema document from that same catalog
+`exportA2UIV1CatalogSchema` derives a 1.0 JSON Schema document from that catalog;
+`exportA2UICatalogSchema` exports legacy catalogs. Both come from the separate
+`/catalog-schema` entry
 for agent guidance or server tooling. Your app handles delivery and configures
 server validation. See [Catalogs](./catalogs.md) for schemas, presenters, dynamic
 values, children, functions and schema export.
@@ -89,9 +96,12 @@ convenience renderer. See [API](./api.md) for ingestion/replay rules and
   your app decides when to send an action or persist a change.
 - A presenter uses `renderChild` for declared child references and `dispatch`
   from interaction handlers. Event context resolves against current surface
-  data; your `onAction` callback chooses how to send the event.
+  data; your `onRendererMessage` callback chooses how to send the event
+  (`onAction` in the legacy API).
 - Register functions explicitly. Render-time functions should be deterministic
-  and side-effect free. Local function actions run on dispatch and are not
+  and side-effect free. In 1.0, functions declare their caller policy; agent calls
+  travel through `onRendererMessage`, and renderer functions run only with the
+  declared permissions. Local function actions run on dispatch and are not
   forwarded as user-action events.
 - Invalid messages retain accepted state; later valid messages can recover.
   Use `onError` for diagnostics and an app-owned `renderFallback` when needed.

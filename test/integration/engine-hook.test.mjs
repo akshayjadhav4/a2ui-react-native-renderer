@@ -11,7 +11,7 @@ import {
   DEFAULT_A2UI_RESOURCE_LIMITS,
   defineA2UICatalog,
   useA2UIEngine,
-} from "../../lib/module/index.js";
+} from "../../lib/module/v0_9.js";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

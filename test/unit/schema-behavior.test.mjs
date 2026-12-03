@@ -12,7 +12,7 @@ import {
   A2UIDynamicStringSchema,
   A2UIDynamicStringListSchema,
   A2UIDynamicValueSchema,
-} from "../../lib/module/index.js";
+} from "../../lib/module/v0_9.js";
 import {
   ActionSchema,
   ChildListSchema,

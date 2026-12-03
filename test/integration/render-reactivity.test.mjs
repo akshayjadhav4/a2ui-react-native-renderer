@@ -3,7 +3,7 @@ import test from "node:test";
 import React from "react";
 import { act } from "react-test-renderer";
 import { z } from "zod";
-import { A2UISurface, defineA2UIFunction } from "../../lib/module/index.js";
+import { A2UISurface, defineA2UIFunction } from "../../lib/module/v0_9.js";
 import { fixture, initialData, template } from "./helpers/reactivity.mjs";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;

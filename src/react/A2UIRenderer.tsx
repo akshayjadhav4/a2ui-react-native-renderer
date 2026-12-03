@@ -12,7 +12,7 @@ import type { A2UIFallbackRenderer } from "../errors/DevelopmentFallback.js";
 import type { A2UIDiagnosticsMode } from "../errors/diagnostics.js";
 import { shouldShowDevelopmentDiagnostics } from "../errors/diagnostics.js";
 import type { A2UIMessage, A2UIUserAction } from "../types/messages.js";
-import { A2UIProvider } from "./A2UIProvider.js";
+import { A2UIProvider, type A2UIContextEngine } from "./A2UIProvider.js";
 import { A2UISurface, type A2UISurfaceProps } from "./A2UISurface.js";
 import { useA2UIFailedSurfaceIds, useA2UISurfaceIds } from "./hooks.js";
 import { useStableEngine } from "./useStableEngine.js";
@@ -59,7 +59,22 @@ export function A2UIRenderer(props: A2UIRendererProps): ReactNode {
       : { engine: props.engine },
   );
 
-  useA2UIMessages(engine, props.messages ?? EMPTY_MESSAGES);
+  return createElement(A2UIRendererContent, {
+    ...props,
+    engine,
+    messages: props.messages ?? EMPTY_MESSAGES,
+  });
+}
+
+export function A2UIRendererContent({
+  engine,
+  messages,
+  ...props
+}: A2UIRendererBaseProps & {
+  readonly engine: A2UIContextEngine;
+  readonly messages: readonly unknown[];
+}): ReactNode {
+  useA2UIMessages(engine, messages);
 
   return createElement(
     A2UIProvider,
@@ -104,10 +119,10 @@ function A2UIActiveSurfaces(props: A2UIActiveSurfacesProps): ReactNode {
 }
 
 function useA2UIMessages(
-  engine: A2UIEngine,
-  messages: readonly A2UIMessage[],
+  engine: A2UIContextEngine,
+  messages: readonly unknown[],
 ): void {
-  const previousRef = useRef<readonly A2UIMessage[] | null>(null);
+  const previousRef = useRef<readonly unknown[] | null>(null);
 
   useEffect(() => {
     const previous = previousRef.current;
@@ -122,9 +137,9 @@ function useA2UIMessages(
 }
 
 function appendedMessages(
-  previous: readonly A2UIMessage[] | null,
-  current: readonly A2UIMessage[],
-): readonly A2UIMessage[] {
+  previous: readonly unknown[] | null,
+  current: readonly unknown[],
+): readonly unknown[] {
   if (
     previous !== null &&
     current.length >= previous.length &&

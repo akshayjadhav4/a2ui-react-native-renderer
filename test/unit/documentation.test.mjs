@@ -7,7 +7,7 @@ import ts from "typescript";
 const repositoryRoot = process.cwd();
 
 test("documents every package-root export", () => {
-  const indexPath = path.join(repositoryRoot, "src/index.ts");
+  const indexPath = path.join(repositoryRoot, "src/v1.ts");
   const source = ts.createSourceFile(
     indexPath,
     readFileSync(indexPath, "utf8"),

@@ -12,6 +12,17 @@ export function defineA2UIComponent<
 >(
   definition: A2UIComponentDefinition<Schema, Theme>,
 ): A2UIComponentDefinition<Schema, Theme> {
+  validateA2UIComponentDefinition(definition);
+  return Object.isFrozen(definition)
+    ? definition
+    : Object.freeze({ ...definition });
+}
+
+export function validateA2UIComponentDefinition(definition: {
+  readonly schema: z.AnyZodObject;
+  readonly presenter: unknown;
+  readonly description?: string;
+}): void {
   if (!(definition.schema instanceof z.ZodObject)) {
     throw new TypeError("A2UI component schema must be a Zod object schema");
   }
@@ -25,10 +36,6 @@ export function defineA2UIComponent<
   }
 
   rejectSetterCollisions(inspectA2UISchemaBehavior(definition.schema));
-
-  return Object.isFrozen(definition)
-    ? definition
-    : Object.freeze({ ...definition });
 }
 
 function rejectSetterCollisions(behavior: A2UISchemaBehavior): void {

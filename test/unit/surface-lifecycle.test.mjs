@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { z } from "zod";
 
-import { createA2UIEngine, defineA2UICatalog } from "../../lib/module/index.js";
+import { createA2UIEngine, defineA2UICatalog } from "../../lib/module/v0_9.js";
 
 const catalog = defineA2UICatalog({
   id: "urn:example:a2ui:catalog:v1",

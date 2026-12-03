@@ -8,8 +8,8 @@ import {
   A2UIDynamicStringSchema,
   A2UISurface,
   defineA2UICatalog,
-} from "a2ui-react-native-renderer";
-import { createA2UITestHarness } from "a2ui-react-native-renderer/testing";
+} from "a2ui-react-native-renderer/v0_9";
+import { createA2UITestHarness } from "a2ui-react-native-renderer/v0_9/testing";
 
 const catalog = defineA2UICatalog({
   id: "urn:test:form",

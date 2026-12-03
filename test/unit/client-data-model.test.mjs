@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
 import { prepareClientDataModel } from "../../lib/module/engine/clientDataModel.js";
 import { z } from "zod";
-import { createA2UIEngine, defineA2UICatalog } from "../../lib/module/index.js";
+import { createA2UIEngine, defineA2UICatalog } from "../../lib/module/v0_9.js";
 
 const catalog = defineA2UICatalog({
   id: "metadata",

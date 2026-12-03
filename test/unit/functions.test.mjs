@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { z } from "zod";
 
-import { defineA2UIFunction } from "../../lib/module/index.js";
+import { defineA2UIFunction } from "../../lib/module/v0_9.js";
 import {
   A2UIFunctionInvocationError,
   evaluateA2UIFunction,

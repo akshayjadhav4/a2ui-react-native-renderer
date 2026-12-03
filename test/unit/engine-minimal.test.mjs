@@ -7,7 +7,7 @@ import {
   createA2UIEngine,
   defineA2UICatalog,
   defineA2UIComponent,
-} from "../../lib/module/index.js";
+} from "../../lib/module/v0_9.js";
 
 const catalog = defineA2UICatalog({
   id: "urn:example:a2ui:catalog:v1",

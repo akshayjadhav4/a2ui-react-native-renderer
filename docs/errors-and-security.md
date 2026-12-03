@@ -7,7 +7,8 @@ component property, binding, URL, and action context as untrusted input.
 
 Before publishing a surface update, the engine checks:
 
-- A2UI v0.9 or v0.9.1 message shape and operation;
+- the selected protocol's message shape and operation (1.0 by default, or
+  v0.9/v0.9.1 through the legacy entry);
 - registered and unique catalog IDs;
 - component names and Zod property schemas;
 - duplicate or empty IDs and structural child markers;
@@ -28,7 +29,7 @@ See [Testing](./testing.md) for checks that mount a surface.
 | Code                      | Meaning                                                                                  |
 | ------------------------- | ---------------------------------------------------------------------------------------- |
 | `INVALID_MESSAGE`         | Message does not satisfy a supported operation contract                                  |
-| `UNSUPPORTED_VERSION`     | Message declares a version other than v0.9 or v0.9.1                                     |
+| `UNSUPPORTED_VERSION`     | Message declares a version unsupported by the selected engine API                        |
 | `UNKNOWN_CATALOG`         | Surface requests a catalog not registered in its engine                                  |
 | `DUPLICATE_CATALOG`       | Retained public code; duplicate engine catalog IDs throw `TypeError` during construction |
 | `UNKNOWN_COMPONENT`       | Graph requests a component absent from the surface catalog                               |
@@ -53,6 +54,14 @@ structured renderer error into its own `VALIDATION_FAILED` feedback envelope
 using `surfaceId`, `path`, and `message`. Do this in the app's `onError` handler;
 the renderer never sends network feedback. Do not forward the raw `cause`,
 message payload, or data model without an explicit privacy decision.
+
+In 1.0, `onRendererMessage` also receives protocol-defined error envelopes such
+as `UNALLOWED_PARENT`, `UNALLOWED_CHILD`, and `EXPRESSION_ERROR`. These wire errors
+are separate from the local diagnostic codes above. The engine derives placement
+errors from the catalog's `allowedParents` and `allowedChildren` rules; the app
+provides the rules and transport. Functions additionally enforce `allowedCallers`
+and user-activation requirements. A host must still authorize sensitive effects;
+protocol validation does not replace application authorization.
 
 ## Diagnostics Modes
 

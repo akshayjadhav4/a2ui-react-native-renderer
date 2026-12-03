@@ -22,10 +22,14 @@ import {
 } from "../engine/internals.js";
 import type { A2UIEngine } from "../engine/types.js";
 import { A2UIComponentNode } from "../rendering/presenterAdapter.js";
-import { A2UIProvider, useA2UIEngineContext } from "./A2UIProvider.js";
+import {
+  A2UIProvider,
+  useA2UIEngineContext,
+  type A2UIContextEngine,
+} from "./A2UIProvider.js";
 
-export interface A2UISurfaceProps {
-  readonly engine?: A2UIEngine;
+export interface A2UISurfaceProps<Engine = A2UIEngine> {
+  readonly engine?: Engine;
   readonly surfaceId: string;
   readonly diagnostics?: A2UIDiagnosticsMode;
   readonly renderFallback?: A2UIFallbackRenderer;
@@ -39,7 +43,7 @@ export interface A2UISurfaceProps {
 export const A2UISurface = memo(function A2UISurface({
   engine,
   ...props
-}: A2UISurfaceProps): ReactNode {
+}: A2UISurfaceProps<A2UIContextEngine>): ReactNode {
   const content = createElement(A2UISurfaceFromContext, props);
   return engine === undefined
     ? content

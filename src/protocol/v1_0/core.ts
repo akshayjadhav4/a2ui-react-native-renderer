@@ -1,3 +1,4 @@
+import { createEngineSnapshot } from "../../engine/snapshot.js";
 import { cloneJson } from "./json.js";
 import {
   A2UI_ENGINE_INTERNALS,
@@ -6,7 +7,7 @@ import {
   type A2UIRenderingComponent,
   type A2UIRenderingSurface,
 } from "../../engine/internals.js";
-import type { A2UIEngineOptions } from "../../engine/types.js";
+import type { A2UIEngineSnapshot } from "../../engine/types.js";
 import type {
   A2UIAccessibility,
   A2UIComponentAction,
@@ -42,17 +43,11 @@ import {
 import {
   AgentMessageSchema,
   FunctionCallIdMessageSchema,
-  type CallAgentFunctionMessage,
-  type ExpressionErrorMessage,
-  type FunctionEnvelopeErrorMessage,
-  type RendererFunctionResponseMessage,
 } from "./wireSchemas.js";
-import type { PlacementError } from "./validatePlacement.js";
 import { resolveChecks } from "./checks.js";
 import { resolveAccessibility } from "./accessibility.js";
 import {
   createSurfaceGraphValidator,
-  type RegisteredCatalog,
   type SurfaceComponent,
   type SurfaceCreation,
   type SurfaceSnapshot,
@@ -65,29 +60,10 @@ import {
   type RendererDataModel,
 } from "./rendererMetadata.js";
 
-type RendererMessage =
-  | ActionMessage
-  | CallAgentFunctionMessage
-  | ExpressionErrorMessage
-  | RendererFunctionResponseMessage
-  | FunctionEnvelopeErrorMessage
-  | {
-      readonly version: "1.0";
-      readonly error: Pick<
-        PlacementError,
-        "code" | "surfaceId" | "path" | "message"
-      >;
-    };
+import type { Engine, EngineOptions, RendererMessage } from "./types.js";
+export type { EngineOptions, RendererMessage } from "./types.js";
 
-type EngineOptions = Pick<A2UIEngineOptions, "limits" | "onError"> & {
-  readonly catalogs: readonly RegisteredCatalog[];
-  readonly functionTimeoutMs?: number;
-  readonly onRendererMessage?: (
-    message: RendererMessage,
-  ) => void | Promise<void>;
-};
-
-export function createA2UIEngine(options: EngineOptions) {
+export function createA2UIEngine(options: EngineOptions): Engine {
   const limits = resolveA2UIResourceLimits(options.limits);
   const functionTimeoutMs = options.functionTimeoutMs ?? 30_000;
   if (
@@ -113,9 +89,26 @@ export function createA2UIEngine(options: EngineOptions) {
   const listeners = new Map<string, Set<() => void>>();
   let errors: readonly A2UIRendererError[] = Object.freeze([]);
   let disposed = false;
+  const engineListeners = new Set<() => void>();
+  let snapshot: A2UIEngineSnapshot = createEngineSnapshot(
+    0,
+    Object.freeze([]),
+    surfaceErrors,
+    errors,
+  );
 
-  function notify(surfaceId: string): void {
-    for (const listener of listeners.get(surfaceId) ?? []) listener();
+  function notify(surfaceId?: string): void {
+    snapshot = createEngineSnapshot(
+      snapshot.revision + 1,
+      Object.freeze([...surfaces.keys()]),
+      surfaceErrors,
+      errors,
+      snapshot,
+    );
+    for (const listener of engineListeners) listener();
+    if (surfaceId !== undefined) {
+      for (const listener of listeners.get(surfaceId) ?? []) listener();
+    }
   }
 
   function reportError(error: A2UIRendererError): void {
@@ -129,7 +122,7 @@ export function createA2UIEngine(options: EngineOptions) {
     } catch {
       // Consumer diagnostics must not interrupt the renderer.
     }
-    if (error.surfaceId !== undefined) notify(error.surfaceId);
+    notify(error.surfaceId);
   }
 
   function reject(
@@ -546,89 +539,110 @@ export function createA2UIEngine(options: EngineOptions) {
     }
   }
 
+  function applyMessage(input: unknown): void {
+    if (disposed) return;
+    const parsed = AgentMessageSchema.safeParse(input);
+    if (!parsed.success) {
+      const wrongVersion =
+        typeof input === "object" &&
+        input !== null &&
+        "version" in input &&
+        typeof input.version === "string" &&
+        input.version !== "1.0";
+      reject(
+        wrongVersion ? "UNSUPPORTED_VERSION" : "INVALID_MESSAGE",
+        wrongVersion
+          ? "Only A2UI 1.0 messages are supported"
+          : "Invalid A2UI 1.0 message",
+        undefined,
+        parsed.error,
+      );
+      const correlated = FunctionCallIdMessageSchema.safeParse(input);
+      if (correlated.success) {
+        const { functionCallId } = correlated.data.callRendererFunction;
+        void deliverMessage(undefined, {
+          version: "1.0",
+          error: {
+            functionCallId,
+            code: "INVALID_FUNCTION_CALL",
+            message: "Malformed A2UI renderer function call",
+          },
+        });
+      }
+      return;
+    }
+    const message = parsed.data;
+    if ("agentFunctionResponse" in message) {
+      agentFunctions.acceptResponse(message.agentFunctionResponse);
+      return;
+    }
+    if ("callRendererFunction" in message) {
+      void answerRendererFunction(message.callRendererFunction);
+      return;
+    }
+    if ("createSurface" in message) {
+      createSurface(message.createSurface);
+      return;
+    }
+    if ("updateDataModel" in message) {
+      const { surfaceId, path = "/", value } = message.updateDataModel;
+      updateDataModel(surfaceId, path, value, true);
+      return;
+    }
+    if ("deleteSurface" in message) {
+      const { surfaceId } = message.deleteSurface;
+      if (surfaces.delete(surfaceId)) {
+        agentFunctions.deleteSurface(surfaceId);
+        rendererFunctions.deleteSurface(surfaceId);
+        surfaceErrors.delete(surfaceId);
+        notify(surfaceId);
+      }
+      return;
+    }
+    const { surfaceId, components } = message.updateComponents;
+    const current = surfaces.get(surfaceId);
+    if (current === undefined) {
+      reject("INVALID_MESSAGE", "A2UI surface does not exist", surfaceId);
+      return;
+    }
+    const graph = validateGraph(
+      surfaceId,
+      current.catalogId,
+      current.components,
+      components,
+      "updateComponents",
+    );
+    if (graph === undefined) return;
+    surfaces.set(
+      surfaceId,
+      Object.freeze({ ...current, ...graph, revision: current.revision + 1 }),
+    );
+    agentFunctions.reconcileSurface(surfaceId);
+    surfaceErrors.delete(surfaceId);
+    notify(surfaceId);
+  }
+
   return Object.freeze({
     [A2UI_ENGINE_INTERNALS]: internals,
-    applyMessage(input: unknown): void {
-      if (disposed) return;
-      const parsed = AgentMessageSchema.safeParse(input);
-      if (!parsed.success) {
-        const wrongVersion =
-          typeof input === "object" &&
-          input !== null &&
-          "version" in input &&
-          typeof input.version === "string" &&
-          input.version !== "1.0";
+    applyMessage,
+    applyMessages(messages: readonly unknown[]): void {
+      if (disposed || messages.length === 0) return;
+      if (messages.length > limits.maxMessagesPerBatch) {
         reject(
-          wrongVersion ? "UNSUPPORTED_VERSION" : "INVALID_MESSAGE",
-          wrongVersion
-            ? "Only A2UI 1.0 messages are supported"
-            : "Invalid A2UI 1.0 message",
-          undefined,
-          parsed.error,
+          "RESOURCE_LIMIT_EXCEEDED",
+          "A2UI message batch exceeds the message limit",
         );
-        const correlated = FunctionCallIdMessageSchema.safeParse(input);
-        if (correlated.success) {
-          const { functionCallId } = correlated.data.callRendererFunction;
-          void deliverMessage(undefined, {
-            version: "1.0",
-            error: {
-              functionCallId,
-              code: "INVALID_FUNCTION_CALL",
-              message: "Malformed A2UI renderer function call",
-            },
-          });
-        }
         return;
       }
-      const message = parsed.data;
-      if ("agentFunctionResponse" in message) {
-        agentFunctions.acceptResponse(message.agentFunctionResponse);
-        return;
-      }
-      if ("callRendererFunction" in message) {
-        void answerRendererFunction(message.callRendererFunction);
-        return;
-      }
-      if ("createSurface" in message) {
-        createSurface(message.createSurface);
-        return;
-      }
-      if ("updateDataModel" in message) {
-        const { surfaceId, path = "/", value } = message.updateDataModel;
-        updateDataModel(surfaceId, path, value, true);
-        return;
-      }
-      if ("deleteSurface" in message) {
-        const { surfaceId } = message.deleteSurface;
-        if (surfaces.delete(surfaceId)) {
-          agentFunctions.deleteSurface(surfaceId);
-          rendererFunctions.deleteSurface(surfaceId);
-          surfaceErrors.delete(surfaceId);
-          notify(surfaceId);
-        }
-        return;
-      }
-      const { surfaceId, components } = message.updateComponents;
-      const current = surfaces.get(surfaceId);
-      if (current === undefined) {
-        reject("INVALID_MESSAGE", "A2UI surface does not exist", surfaceId);
-        return;
-      }
-      const graph = validateGraph(
-        surfaceId,
-        current.catalogId,
-        current.components,
-        components,
-        "updateComponents",
-      );
-      if (graph === undefined) return;
-      surfaces.set(
-        surfaceId,
-        Object.freeze({ ...current, ...graph, revision: current.revision + 1 }),
-      );
-      agentFunctions.reconcileSurface(surfaceId);
-      surfaceErrors.delete(surfaceId);
-      notify(surfaceId);
+      for (const message of messages) applyMessage(message);
+    },
+    getSnapshot: () => snapshot,
+    subscribe(listener: () => void): () => void {
+      if (disposed) return () => undefined;
+      engineListeners.add(listener);
+      return () => {
+        engineListeners.delete(listener);
+      };
     },
     getSurface: (surfaceId: string) => surfaces.get(surfaceId),
     getRendererCapabilities(
@@ -643,6 +657,7 @@ export function createA2UIEngine(options: EngineOptions) {
     },
     getErrors: () => errors,
     subscribeSurface(surfaceId: string, listener: () => void): () => void {
+      if (disposed) return () => undefined;
       const current = listeners.get(surfaceId) ?? new Set<() => void>();
       current.add(listener);
       listeners.set(surfaceId, current);
@@ -654,6 +669,7 @@ export function createA2UIEngine(options: EngineOptions) {
       };
     },
     dispose(): void {
+      if (disposed) return;
       disposed = true;
       const activeSurfaceIds = [...surfaces.keys()];
       surfaces.clear();
@@ -661,8 +677,10 @@ export function createA2UIEngine(options: EngineOptions) {
       rendererFunctions.dispose();
       agentFunctions.dispose();
       surfaceErrors.clear();
+      if (activeSurfaceIds.length === 0) notify();
       for (const surfaceId of activeSurfaceIds) notify(surfaceId);
       listeners.clear();
+      engineListeners.clear();
     },
   });
 }

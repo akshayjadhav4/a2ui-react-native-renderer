@@ -5,7 +5,7 @@ import {
   InMemoryCatalogProvider,
 } from "@a2ui/agent";
 
-import { exportCatalogSchema } from "../../../../lib/module/protocol/v1_0/exportCatalogSchema.js";
+import { exportA2UIV1CatalogSchema as exportCatalogSchema } from "a2ui-react-native-renderer/catalog-schema";
 import {
   PLAYGROUND_CATALOG_ID,
   basicComponentDescriptions,

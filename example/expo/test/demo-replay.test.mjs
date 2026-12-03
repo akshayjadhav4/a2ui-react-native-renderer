@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import Ajv2020 from "ajv/dist/2020.js";
 import React from "react";
 import TestRenderer, { act } from "react-test-renderer";
-import { createA2UIEngine as createLegacyEngine } from "../../../lib/module/index.js";
+import { createA2UIEngine as createLegacyEngine } from "a2ui-react-native-renderer/v0_9";
 import { exportA2UICatalogSchema } from "../../../lib/module/catalog-schema.js";
 import { A2UISurfaceContent } from "../../../lib/module/react/A2UISurface.js";
 import { createA2UIEngine } from "../../../lib/module/protocol/v1_0/core.js";

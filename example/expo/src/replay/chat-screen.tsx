@@ -8,8 +8,9 @@ import {
 } from "@expo/ui";
 import {
   createA2UIEngine as createLegacyEngine,
+  A2UISurface as LegacySurface,
   type A2UIUserAction,
-} from "a2ui-react-native-renderer";
+} from "a2ui-react-native-renderer/v0_9";
 import { useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -43,7 +44,7 @@ import { geminiErrorMessage, MAX_PROMPT_LENGTH } from "../agent/stream.mjs";
 import { playgroundCatalog } from "./playground-presenters";
 import { AssistantMarkdown } from "./assistant-markdown";
 
-import { A2UISurfaceContent, createA2UIEngine } from "./renderer.mjs";
+import { A2UISurface, createA2UIEngine } from "a2ui-react-native-renderer/v1";
 import {
   legacyReplayCatalog,
   placeCatalog,
@@ -83,6 +84,20 @@ type Turn = {
   status: "streaming" | "complete" | "error";
 };
 type Conversation = { session: Session; turns: Turn[] };
+
+function SessionSurface({
+  engine,
+  surfaceId,
+}: {
+  engine: Session;
+  surfaceId: string;
+}) {
+  return "getRendererDataModel" in engine ? (
+    <A2UISurface engine={engine} surfaceId={surfaceId} />
+  ) : (
+    <LegacySurface engine={engine} surfaceId={surfaceId} />
+  );
+}
 
 export function AgentChat() {
   return (
@@ -606,14 +621,14 @@ function ChatScreen() {
                       ? (geminiSurfaceIds ?? [])
                       : [surfaceId]
                     ).map((id) => (
-                      <A2UISurfaceContent
+                      <SessionSurface
                         key={id}
                         engine={conversation.session}
                         surfaceId={id}
                       />
                     ))}
                     {followupId && (
-                      <A2UISurfaceContent
+                      <SessionSurface
                         engine={conversation.session}
                         surfaceId={followupId}
                       />

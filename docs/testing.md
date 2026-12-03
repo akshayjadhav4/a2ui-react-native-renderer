@@ -1,6 +1,11 @@
 # Test Your Catalog and Surfaces
 
-The optional `a2ui-react-native-renderer/testing` entry provides
+The detailed examples below cover the legacy 0.9 family through
+`a2ui-react-native-renderer/v0_9`. For A2UI 1.0, use the root or `/v1`
+with the [current public API](./api.md#a2ui-10) and
+[migration guide](./migration.md#upgrading-to-npm-20).
+
+The optional `a2ui-react-native-renderer/v0_9/testing` entry provides the legacy
 `createA2UITestHarness({ catalogs, limits? })`. It uses the real engine and
 records dispatched user actions. Bring your own assertions and mounting tools;
 the package does not install a test runner or React testing framework.
@@ -14,7 +19,7 @@ rather than importing native components into Node without your usual transforms.
 ```ts
 import assert from "node:assert/strict";
 import { z } from "zod";
-import { createA2UITestHarness } from "a2ui-react-native-renderer/testing";
+import { createA2UITestHarness } from "a2ui-react-native-renderer/v0_9/testing";
 
 const catalog = {
   id: "urn:test:catalog",
@@ -69,8 +74,8 @@ import {
   A2UIDynamicStringSchema,
   A2UISurface,
   defineA2UICatalog,
-} from "a2ui-react-native-renderer";
-import { createA2UITestHarness } from "a2ui-react-native-renderer/testing";
+} from "a2ui-react-native-renderer/v0_9";
+import { createA2UITestHarness } from "a2ui-react-native-renderer/v0_9/testing";
 
 const catalog = defineA2UICatalog({
   id: "urn:test:form",

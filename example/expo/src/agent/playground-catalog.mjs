@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { markA2UISchema } from "../../../../lib/module/protocol/schemaMarker.js";
-import { ActionSchema } from "../../../../lib/module/protocol/v1_0/actions.js";
 import {
-  CallSchema,
-  DataBindingSchema,
-  DynamicNumberSchema,
-  DynamicStringSchema,
-} from "../../../../lib/module/protocol/v1_0/bindings.js";
-import { ComponentIdSchema } from "../../../../lib/module/protocol/v0_9/commonSchemas.js";
+  A2UIActionSchema as ActionSchema,
+  A2UIDataBindingSchema as DataBindingSchema,
+  A2UIComponentIdSchema as ComponentIdSchema,
+  A2UIDynamicNumberSchema as DynamicNumberSchema,
+  A2UIDynamicStringSchema as DynamicStringSchema,
+  A2UIDynamicBooleanSchema as dynamicBoolean,
+  A2UIDynamicStringListSchema as dynamicStringList,
+} from "a2ui-react-native-renderer/v1";
 import { replaySchemas } from "../replay/contract.mjs";
 import { catalogIcons } from "./catalog-icons.mjs";
 
@@ -30,20 +30,6 @@ const stack = replaySchemas.Column.extend({
     ])
     .optional(),
 });
-const dynamicBoolean = markA2UISchema(
-  z
-    .union([z.boolean(), DataBindingSchema, CallSchema])
-    .describe("A2UI:DynamicBoolean"),
-  "DynamicBoolean",
-  "1.0",
-);
-const dynamicStringList = markA2UISchema(
-  z
-    .union([z.array(z.string()), DataBindingSchema, CallSchema])
-    .describe("A2UI:DynamicStringList"),
-  "DynamicStringList",
-  "1.0",
-);
 const icons =
   /** @type {[keyof typeof catalogIcons, ...(keyof typeof catalogIcons)[]]} */ (
     Object.keys(catalogIcons)
@@ -89,14 +75,7 @@ export const playgroundSchemas = {
   Icon: z
     .object({
       name: z
-        .union([
-          z.enum(icons),
-          markA2UISchema(
-            DataBindingSchema.describe("Data binding"),
-            "DataBinding",
-            "1.0",
-          ),
-        ])
+        .union([z.enum(icons), DataBindingSchema.describe("Data binding")])
         .describe("A2UI:DynamicString"),
       weight,
     })

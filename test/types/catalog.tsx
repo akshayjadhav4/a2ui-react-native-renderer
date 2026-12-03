@@ -8,7 +8,7 @@ import {
   defineA2UIFunction,
   type A2UIPresenterProps,
   type A2UIRendererError,
-} from "../../src/index.js";
+} from "../../src/v0_9.js";
 
 const TextSchema = z.object({
   text: z.string(),

@@ -9,7 +9,7 @@ import { z } from "zod";
 import {
   A2UIChildListSchema,
   A2UIComponentIdSchema,
-} from "../../lib/module/index.js";
+} from "../../lib/module/v0_9.js";
 import { createA2UIEngine } from "../../lib/module/protocol/v1_0/core.js";
 import { A2UISurfaceContent } from "../../lib/module/react/A2UISurface.js";
 

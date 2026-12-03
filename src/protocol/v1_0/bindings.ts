@@ -18,7 +18,11 @@ import {
 
 const MAX_FUNCTION_DEPTH = 32;
 
-export const DataBindingSchema = z.object({ "@path": z.string() }).strict();
+export const DataBindingSchema = markA2UISchema(
+  z.object({ "@path": z.string() }).strict().describe("A2UI:DataBinding"),
+  "DataBinding",
+  "1.0",
+);
 const IndexCallSchema = z
   .object({
     "@call": z.literal("@index"),
@@ -42,6 +46,22 @@ export const DynamicStringSchema = markA2UISchema(
     .union([z.string(), DataBindingSchema, FunctionCallSchema])
     .describe("A2UI:DynamicString"),
   "DynamicString",
+  "1.0",
+);
+
+export const DynamicBooleanSchema = markA2UISchema(
+  z
+    .union([z.boolean(), DataBindingSchema, FunctionCallSchema])
+    .describe("A2UI:DynamicBoolean"),
+  "DynamicBoolean",
+  "1.0",
+);
+
+export const DynamicStringListSchema = markA2UISchema(
+  z
+    .union([z.array(z.string()), DataBindingSchema, FunctionCallSchema])
+    .describe("A2UI:DynamicStringList"),
+  "DynamicStringList",
   "1.0",
 );
 
