@@ -22,7 +22,7 @@ No Basic Catalog or other visual catalog is bundled.
 
 Import catalog helpers and rendering APIs from the same entry. Choose the entry
 that matches your agent's messages; the renderer does not switch protocols
-automatically. The legacy entry handles both 0.9 versions.
+automatically. The `/v0_9` entry handles both 0.9 and 0.9.1.
 
 Upgrading from npm 1.x? npm 2.0 changes the default API to A2UI 1.0 and requires
 Zod 4 for every protocol. See the [migration guide](./docs/migration.md).
@@ -89,7 +89,7 @@ delete surfaces. See [core concepts](./docs/concepts.md) for the lifecycle.
 
 ### Using 0.9 or 0.9.1
 
-For either legacy version, replace the quick-start imports with:
+For A2UI 0.9 or 0.9.1, replace the quick-start imports with:
 
 ```tsx
 import {
@@ -99,7 +99,7 @@ import {
 } from "a2ui-react-native-renderer/v0_9";
 ```
 
-Define the same text catalog using these imports. Legacy messages create the
+Define the same text catalog using these imports. In 0.9 and 0.9.1, messages create the
 surface and supply its components separately. Replace the quick-start messages
 with this array; use `"v0.9"` for a 0.9 agent:
 
@@ -121,7 +121,7 @@ with this array; use `"v0.9"` for a 0.9 agent:
 ]
 ```
 
-Legacy bindings use `{path: "/name"}` and action callbacks use `onAction`.
+Bindings in 0.9 and 0.9.1 use `{path: "/name"}` and action callbacks use `onAction`.
 A2UI 1.0 uses `{"@path": "/name"}` and `onRendererMessage`. See the
 [migration guide](./docs/migration.md) for the complete differences.
 
@@ -180,7 +180,7 @@ and pass it to each `A2UISurface`. Use `createA2UIEngine` outside React and call
   `props.setValue`. Call the setter from your native input handler.
 - **Actions:** define an `A2UIActionSchema` property and call
   `dispatch(props.action)` from a native interaction. Your app handles the
-  resulting message in `onRendererMessage` (`onAction` for legacy agents).
+  resulting message in `onRendererMessage` (`onAction` for 0.9 and 0.9.1).
 - **Layouts and lists:** use child-reference schemas and `renderChild` to place
   registered children, including data-driven templates.
 - **Partial delivery:** all three versions support progressive component updates.
@@ -204,7 +204,7 @@ import { exportA2UIV1CatalogSchema } from "a2ui-react-native-renderer/catalog-sc
 const agentCatalog = exportA2UIV1CatalogSchema(catalog);
 ```
 
-Use `exportA2UICatalogSchema` from the same entry for legacy catalogs. Generate
+Use `exportA2UICatalogSchema` from the same entry for 0.9 and 0.9.1 catalogs. Generate
 the JSON in a build environment that can load your catalog, then deliver it
 through your agent infrastructure. For server-side generation, keep schemas
 separate from native imports. Presenters and function implementations are excluded.

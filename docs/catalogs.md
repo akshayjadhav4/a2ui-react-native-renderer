@@ -1,18 +1,30 @@
 # Catalogs
 
-The detailed examples below cover the legacy 0.9 family through
-`a2ui-react-native-renderer/v0_9`. For A2UI 1.0, use the root or `/v1`
-with the [current public API](./api.md#a2ui-10) and
-[migration guide](./migration.md#upgrading-to-npm-20).
+Examples use **A2UI 1.0** through the root import or `/v1`. For **A2UI 0.9
+and 0.9.1**, use `/v0_9` and the [version-specific differences](#a2ui-09-and-091)
+below. Import component helpers and rendering APIs from the same entry.
 
 A catalog is the consuming application's explicit allowlist of native A2UI
 capabilities. The package provides catalog contracts but no component catalog.
 
 ## Define Components
 
-Each component combines a Zod object schema with a presenter:
+Each component combines a Zod object schema with a presenter. The examples below
+reuse these imports:
 
 ```tsx
+import { Pressable, Text, TextInput, View } from "react-native";
+import { z } from "zod";
+import {
+  A2UIActionSchema,
+  A2UIChildListSchema,
+  A2UIComponentIdSchema,
+  A2UIDynamicStringSchema,
+  defineA2UICatalog,
+  defineA2UIComponent,
+  defineA2UIFunction,
+} from "a2ui-react-native-renderer";
+
 const Label = defineA2UIComponent({
   schema: z.object({
     text: A2UIDynamicStringSchema,
@@ -27,121 +39,40 @@ const Label = defineA2UIComponent({
 });
 
 const catalog = defineA2UICatalog({
-  id: "urn:example:a2ui:catalog:v1",
+  id: "example.com:catalog:1",
   components: { Label },
 });
 ```
 
 The component name is the map key (`Label`). It must match the `component`
-field emitted in `updateComponents`. The surface catalog ID must match
-`catalog.id`.
+field in `createSurface.components` or `updateComponents`. Set the surface's
+`catalogId` to `catalog.id`, or select a registered catalog per component with
+`@catalogId`.
 
-The message's `version` is the A2UI wire version (`v0.9` or `v0.9.1`). A
-suffix such as `:v1` in the catalog ID versions the app's own component
-contract; it is independent of the wire version.
+The message's `version` is the A2UI wire version (`"1.0"`). A suffix such as
+`:1` in the catalog ID versions the app's own component contract; it is
+independent of the wire version. Styling comes from your presenters and app
+providers.
 
 Descriptions are optional runtime metadata. If provided, they cannot be empty.
-
-## Surface Themes
-
-Optionally describe your app's theme in the catalog. Inline presenters infer
-its fields and receive the validated theme separately from component props:
-
-```tsx
-const themeSchema = z.object({
-  primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
-  spacing: z.number().min(0).default(12),
-});
-
-const catalog = defineA2UICatalog({
-  id: "urn:example:a2ui:themed:v1",
-  themeSchema,
-  components: {
-    Label: {
-      schema: z.object({ text: z.string() }),
-      presenter: ({ props, theme }) => (
-        <Text style={{ color: theme?.primaryColor ?? "#222222" }}>
-          {props.text}
-        </Text>
-      ),
-    },
-  },
-});
-```
-
-The server supplies theme values when creating a surface:
-
-```json
-{
-  "version": "v0.9.1",
-  "createSurface": {
-    "surfaceId": "main",
-    "catalogId": "urn:example:a2ui:themed:v1",
-    "theme": { "primaryColor": "#3366FF" }
-  }
-}
-```
-
-The example's accepted theme includes `spacing: 12` because the supplied object
-is parsed through the schema. If the entire theme is omitted, it remains
-`undefined`: the schema is not run. Your presenters choose their fallback styles.
-The same behavior applies to `v0.9`.
-
-Themes contain static JSON values and are detached and deeply frozen on
-acceptance. Data/component updates preserve the theme; delete/recreate starts
-with the new theme or `undefined`. Bindings and functions inside theme fields
-are not evaluated. Styling, native controls and device-theme detection remain
-app responsibilities.
-
-Reusable components can explicitly declare their theme type:
-
-```tsx
-const labelSchema = z.object({ text: z.string() });
-const Label = defineA2UIComponent<
-  typeof labelSchema,
-  z.output<typeof themeSchema>
->({
-  schema: labelSchema,
-  presenter: ({ props, theme }) => (
-    <Text style={{ color: theme?.primaryColor ?? "#222222" }}>
-      {props.text}
-    </Text>
-  ),
-});
-```
-
-Register it in a catalog with a compatible `themeSchema`. Existing components
-without explicit theme typing remain usable. Without a custom schema, a supplied
-theme object is accepted as a generic readonly record with unknown field values.
-`engine.getSurface(id)?.theme` also exposes a generic readonly record because an
-engine can hold surfaces from different catalogs. Narrow fields before using
-them, or validate against your known catalog schema for typed host access.
-
-`exportA2UICatalogSchema(catalog)` includes the theme rules at `$defs.theme`.
-Existing exporter restrictions apply: unsupported transforms/refinements fail
-with the theme field path. Runtime parsing follows Zod defaults and unknown-key
-rules. Invalid supplied themes reject creation through `onError` with
-`INVALID_MESSAGE` and a path under `/createSurface/theme`; later valid messages
-can recover. Scalar, array and null themes are rejected even without a schema.
-The renderer does not automatically send descriptions or schemas to a model.
 
 ## Export A Catalog For An Agent
 
 Use the same catalog definition for mobile rendering and agent guidance:
 
 ```ts
-import { exportA2UICatalogSchema } from "a2ui-react-native-renderer/catalog-schema";
+import { exportA2UIV1CatalogSchema } from "a2ui-react-native-renderer/catalog-schema";
 
-const document = exportA2UICatalogSchema(catalog);
+const document = exportA2UIV1CatalogSchema(catalog);
 const json = JSON.stringify(document);
 // The application stores or sends json to its agent through its own infrastructure.
 ```
 
-The document is an A2UI v0.9-family JSON Schema catalog for both `v0.9` and
-`v0.9.1`. Its `$id` and `catalogId` equal `catalog.id`. Component names and
-descriptions, supported Zod properties, marked structural references, and
-representable functions come from the catalog. The document contains no
-presenter or `execute` callback. The `catalog-schema` import is separate from
+The document is an A2UI 1.0 JSON Schema catalog with `protocolVersion: "1.0"`
+and `catalogId` equal to `catalog.id`. Component names and descriptions,
+supported Zod properties, placement rules, and function declarations come from
+the catalog. The document contains no presenter or `execute` callback.
+The `catalog-schema` import is separate from
 the React Native package root; use it during a build or on a server that can
 load the app's catalog module. If that module imports native components,
 generate a JSON artifact in a compatible build environment and let the server
@@ -165,25 +96,23 @@ that cannot be encoded as JSON throw a `TypeError` such as
 `Unsupported catalog schema at components.Card.title`. Fix that field or use
 another representable schema before delivering the document to an agent.
 
-For functions, a direct wire argument may be a compatible literal, a data
-binding, or a nested function call. The exporter rejects argument shapes that
-the official wire schema or local resolver cannot describe faithfully, with a
-path such as `functions.formatCount.args.count`. The generated `returnType`
-property shows the declared return kind as its default. The renderer checks
-the actual function result against the declared kind; a `returnType` value on
-the wire is advisory and does not control that check. Runtime errors such as
-unknown functions are reported when the function is evaluated during render.
+Function entries include the declared `returnType`, `allowedCallers`, and any
+`requiresUserActivation` rule. Calls use `@call` and `args`; the declaration
+controls result validation, and a call cannot override it with `returnType`.
+Use representable argument schemas that describe the values your agent may
+send. Unsupported conversion reports a path such as
+`functions.formatCount.args.count`.
 
 ## Presenter Contract
 
 A presenter receives:
 
 - `props`: schema-validated, dynamically resolved values;
-- `theme`: optional validated readonly values from surface creation;
 - `surfaceId` and `componentId`: stable protocol identifiers;
 - `scope`: current template value and absolute pointer path;
 - `renderChild(componentId, scopePath?)`: renders an explicit child reference;
-- `dispatch(action)`: emits an event or invokes a registered local function.
+- `dispatch(action)`: emits an event or invokes a declared function;
+- `validation` and `accessibility`: resolved 1.0 metadata for your native control.
 
 Presenters are ordinary React components. They may use React Native, Expo UI, a
 design system, or application-specific native modules. Keep them deterministic
@@ -255,7 +184,7 @@ const Input = defineA2UIComponent({
 });
 ```
 
-If the wire value is `{ path: "/form/name" }`, the presenter receives the
+If the 1.0 wire value is `{"@path": "/form/name"}`, the presenter receives the
 resolved string or `undefined` when the path is missing, plus a generated
 `setValue` setter. Literal and function values have no setter. Its public type
 is optional: call `props.setValue?.(next)` or use its presence to control native
@@ -313,8 +242,13 @@ const Column = defineA2UIComponent({
 });
 ```
 
-The wire form may be a static component-ID list or a structural template that
-repeats one component against a data-model path. A plain `z.string()` remains a
+The wire form may be a static component-ID list such as `["title", "input"]`,
+or a template such as `{ "componentId": "row", "path": "/items" }` that repeats
+one component against a data-model path. The template's `path` is a structural
+field; keep it as `path` in all three versions. Within a 1.0 row, a relative
+binding such as `{"@path": "name"}` reads that item's `name`, and
+`{"@call": "@index"}` gives its zero-based position. An `args.offset` of `1`
+can produce human-facing row numbers. A plain `z.string()` remains a
 literal property and is never treated as a child reference. Missing marked
 children remain pending so a later update can fill them; known cycles, empty
 IDs, excessive depth, and resource limits are rejected before commit.
@@ -338,8 +272,23 @@ const Button = defineA2UIComponent({
 });
 ```
 
+For example, a 1.0 button's wire action can be:
+
+```json
+{
+  "event": {
+    "name": "save",
+    "context": { "name": { "@path": "/form/name" } }
+  }
+}
+```
+
 Event context bindings resolve at dispatch time, so the consumer receives the
-latest form or template data. See [Streaming And Actions](./streaming-and-actions.md).
+latest form or template data in a `version: "1.0"` action envelope through
+`onRendererMessage`. Your app sends it to the agent. A function-call action uses
+`{ "functionCall": { "@call": "functionName", "args": {} } }` instead.
+See the [1.0 API](./api.md#a2ui-10) for the function exchange and the
+[streaming guide](./streaming-and-actions.md) for engine ownership and transport.
 
 ## Functions
 
@@ -349,24 +298,160 @@ Functions are catalog-owned and schema validated:
 const formatCount = defineA2UIFunction({
   name: "formatCount",
   args: z.object({ count: z.number() }),
-  returns: "string",
+  returnType: "string",
   execute: ({ count }) => `${count} items`,
 });
 
 const catalog = defineA2UICatalog({
-  id: "urn:example:a2ui:catalog:v1",
+  id: "example.com:catalog:1",
   components: { Label },
   functions: [formatCount],
 });
 ```
 
-Allowed return kinds are `string`, `number`, `boolean`, `object`, `array`, and
-`unknown`. Arguments and returned values are validated. Unknown functions,
-thrown implementations, and invalid results become `FUNCTION_ERROR`.
+A 1.0 dynamic property can call it with
+`{"@call": "formatCount", "args": {"count": 3}}`. Allowed return kinds are
+`string`, `number`, `boolean`, `object`, `array`, `validationResult`, `any`, and
+`void`. Arguments and results are validated.
 
-Rendering functions should be deterministic and side-effect free because they
-may be evaluated again when data changes. A function-call action is local: it
-runs after presenter dispatch and is not forwarded through `onAction`.
+Functions default to `allowedCallers: "rendererOnly"`. Use `"agentOnly"` or
+`"rendererOrAgent"` only when the agent should be allowed to invoke the local
+implementation. `requiresUserActivation: true` restricts a renderer-only
+function to user interactions. A declaration without `execute` lets the renderer request function results
+from an agent through the function exchange; your app transports those requests
+and responses.
+
+Local functions used while rendering must be synchronous, deterministic and
+side-effect free because data changes can evaluate them again. Local
+function-call actions also require synchronous implementations. An agent's
+`callRendererFunction` request can invoke an asynchronous local implementation.
+See the [1.0 API](./api.md#a2ui-10) for caller policies and function lifetime.
+
+## A2UI 0.9 And 0.9.1
+
+Import the same helper names from `a2ui-react-native-renderer/v0_9` and define
+the catalog with those helpers. The component, input, child-rendering, and event
+presenter patterns above apply to both versions. These wire and API differences
+matter:
+
+| Feature             | A2UI 1.0                                         | A2UI 0.9 / 0.9.1                                  |
+| ------------------- | ------------------------------------------------ | ------------------------------------------------- |
+| Message version     | `"1.0"`                                          | `"v0.9"` / `"v0.9.1"`                             |
+| Initial components  | Can be inline in `createSurface`                 | Send `updateComponents` after creation            |
+| Catalog selection   | Surface default or component `@catalogId`        | Required surface `catalogId`                      |
+| Binding             | `{"@path": "/name"}`                             | `{ "path": "/name" }`                             |
+| Function call       | `{"@call": "formatCount", "args": {"count": 3}}` | `{ "call": "formatCount", "args": {"count": 3} }` |
+| Function definition | `returnType: "string"`                           | `returns: "string"`                               |
+| Event callback      | `onRendererMessage`                              | `onAction`                                        |
+| Catalog export      | `exportA2UIV1CatalogSchema`                      | `exportA2UICatalogSchema`                         |
+| Surface theme       | App providers and presenter styling              | Optional `themeSchema` and presenter `theme`      |
+
+For 0.9 and 0.9.1, `defineA2UIFunction` requires a local `execute` implementation
+and supports return kinds `string`, `number`, `boolean`, `object`, `array`, and
+`unknown`. Function-call actions execute locally. A call's optional `returnType`
+is advisory; the function declaration controls validation. Caller policies,
+`@index`, `@checks`, and `@accessibility` belong to the 1.0 API.
+
+Export 0.9 and 0.9.1 catalogs with:
+
+```ts
+import { exportA2UICatalogSchema } from "a2ui-react-native-renderer/catalog-schema";
+
+const document = exportA2UICatalogSchema(catalog);
+```
+
+This document's `$id` and `catalogId` equal `catalog.id`. It describes both
+0.9 wire versions and excludes presenters and function implementations, just as
+the 1.0 exporter does. Keep the catalog definition and exporter paired with the
+same protocol. See the [README](../README.md#using-09-or-091) for complete initial
+messages and the [migration guide](./migration.md) for upgrade details.
+
+### Surface Themes In 0.9 And 0.9.1
+
+Optionally describe your app's theme in the catalog. Inline presenters infer
+its fields and receive the validated theme separately from component props:
+
+```tsx
+import { defineA2UICatalog } from "a2ui-react-native-renderer/v0_9";
+
+const themeSchema = z.object({
+  primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  spacing: z.number().min(0).default(12),
+});
+
+const catalog = defineA2UICatalog({
+  id: "urn:example:a2ui:themed:v1",
+  themeSchema,
+  components: {
+    Label: {
+      schema: z.object({ text: z.string() }),
+      presenter: ({ props, theme }) => (
+        <Text style={{ color: theme?.primaryColor ?? "#222222" }}>
+          {props.text}
+        </Text>
+      ),
+    },
+  },
+});
+```
+
+The server supplies theme values when creating a surface:
+
+```json
+{
+  "version": "v0.9.1",
+  "createSurface": {
+    "surfaceId": "main",
+    "catalogId": "urn:example:a2ui:themed:v1",
+    "theme": { "primaryColor": "#3366FF" }
+  }
+}
+```
+
+The example's accepted theme includes `spacing: 12` because the supplied object
+is parsed through the schema. If the entire theme is omitted, it remains
+`undefined`: the schema is not run. Your presenters choose their fallback styles.
+The same behavior applies to `v0.9`.
+
+Themes contain static JSON values and are detached and deeply frozen on
+acceptance. Data/component updates preserve the theme; delete/recreate starts
+with the new theme or `undefined`. Bindings and functions inside theme fields
+are not evaluated. Styling, native controls and device-theme detection remain
+app responsibilities.
+
+Reusable components can explicitly declare their theme type:
+
+```tsx
+import { defineA2UIComponent } from "a2ui-react-native-renderer/v0_9";
+
+const labelSchema = z.object({ text: z.string() });
+const Label = defineA2UIComponent<
+  typeof labelSchema,
+  z.output<typeof themeSchema>
+>({
+  schema: labelSchema,
+  presenter: ({ props, theme }) => (
+    <Text style={{ color: theme?.primaryColor ?? "#222222" }}>
+      {props.text}
+    </Text>
+  ),
+});
+```
+
+Register it in a catalog with a compatible `themeSchema`. Existing components
+without explicit theme typing remain usable. Without a custom schema, a supplied
+theme object is accepted as a generic readonly record with unknown field values.
+`engine.getSurface(id)?.theme` also exposes a generic readonly record because an
+engine can hold surfaces from different catalogs. Narrow fields before using
+them, or validate against your known catalog schema for typed host access.
+
+`exportA2UICatalogSchema(catalog)` includes the theme rules at `$defs.theme`.
+Existing exporter restrictions apply: unsupported transforms/refinements fail
+with the theme field path. Runtime parsing follows Zod defaults and unknown-key
+rules. Invalid supplied themes reject creation through `onError` with
+`INVALID_MESSAGE` and a path under `/createSurface/theme`; later valid messages
+can recover. Scalar, array and null themes are rejected even without a schema.
+The renderer does not automatically send descriptions or schemas to a model.
 
 ## Catalog Versioning
 

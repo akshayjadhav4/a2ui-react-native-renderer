@@ -1,11 +1,11 @@
 # Test Your Catalog and Surfaces
 
-The detailed examples below cover the legacy 0.9 family through
+The detailed examples below cover A2UI 0.9 and 0.9.1 through
 `a2ui-react-native-renderer/v0_9`. For A2UI 1.0, use the root or `/v1`
 with the [current public API](./api.md#a2ui-10) and
 [migration guide](./migration.md#upgrading-to-npm-20).
 
-The optional `a2ui-react-native-renderer/v0_9/testing` entry provides the legacy
+The optional `a2ui-react-native-renderer/v0_9/testing` entry provides the 0.9 / 0.9.1
 `createA2UITestHarness({ catalogs, limits? })`. It uses the real engine and
 records dispatched user actions. Bring your own assertions and mounting tools;
 the package does not install a test runner or React testing framework.
@@ -157,5 +157,5 @@ Use `engine.getErrors()` for diagnostics and `engine.getSurface()` for data.
 The harness owns the action callback and accepts only catalogs and limits.
 Dispose each engine in test cleanup; create another harness for another test.
 
-The [Expo network example](./streaming-and-actions.md#runnable-local-network-example) shares schema definitions
+The [Expo playground](./streaming-and-actions.md#runnable-expo-example) shares schema definitions
 with its test catalog and exercises the same protocol through actual sockets.

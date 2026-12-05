@@ -1,6 +1,6 @@
 # Streaming And Actions
 
-The detailed examples below cover the legacy 0.9 family through
+The detailed examples below cover A2UI 0.9 and 0.9.1 through
 `a2ui-react-native-renderer/v0_9`. For A2UI 1.0, use the root or `/v1`
 with the [current public API](./api.md#a2ui-10) and
 [migration guide](./migration.md#upgrading-to-npm-20).

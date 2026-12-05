@@ -15,8 +15,8 @@ Use `/catalog-schema` for Node-side export and `/testing` for the 1.0 test harne
 - `A2UISurfaceSnapshot.catalogId` is optional. Each accepted `A2UIComponentSnapshot` includes its resolved catalog ID. Snapshot subscriptions observe accepted immutable state. `A2UIMessage` describes readonly agent-to-renderer input. `A2UIRendererToAgentMessage` describes outbound actions, errors, function requests, and function results. `A2UIUserAction` is a 1.0 action envelope.
 - `getRendererCapabilities` returns `A2UIRendererCapabilities`. `A2UIRendererCapabilitiesOptions` controls negotiated inline catalog documents. `getRendererDataModel(surfaceIds)` returns `A2UIRendererDataModel` for selected opted-in surfaces. The host attaches them as `a2uiRendererCapabilities` and `a2uiRendererDataModel` for the destination agent.
 - `A2UIAccessibility`, `A2UIValidationState`, `A2UICheckResult`, and `A2UIExtensionMetadata` describe resolved presenter feedback and metadata. `CallAgentFunctionMessage` and `RendererFunctionResponseMessage` describe the corresponding outbound envelopes.
-- `exportA2UIV1CatalogSchema` from `/catalog-schema` serializes a 1.0 catalog without presenters or implementations. The same entry retains the legacy `exportA2UICatalogSchema` helper.
-- `createA2UITestHarness` from `/testing` or `/v1/testing` creates the real 1.0 engine and records messages with `getRendererMessages()` and action envelopes with `getActions()`. The legacy harness is under `/v0_9/testing`.
+- `exportA2UIV1CatalogSchema` from `/catalog-schema` serializes a 1.0 catalog without presenters or implementations. The same entry provides `exportA2UICatalogSchema` for 0.9 and 0.9.1.
+- `createA2UITestHarness` from `/testing` or `/v1/testing` creates the real 1.0 engine and records messages with `getRendererMessages()` and action envelopes with `getActions()`. The 0.9 / 0.9.1 harness is under `/v0_9/testing`.
 
 The shared catalog utility types are `A2UIBindingScope`, `A2UIChildRenderer`,
 `A2UIResolvedChild`, `A2UIResolvedProps`, `A2UIPresenterProps`, `A2UIPresenter`,
@@ -26,7 +26,7 @@ The shared catalog utility types are `A2UIBindingScope`, `A2UIChildRenderer`,
 protocol selected by the import. Diagnostics, fallback props, limits, and their
 associated types follow the descriptions below.
 
-## Legacy API
+## A2UI 0.9 And 0.9.1
 
 The following sections document the 0.9 and 0.9.1 API from `/v0_9`.
 All optional entry points and unsupported deep imports follow the package export map.

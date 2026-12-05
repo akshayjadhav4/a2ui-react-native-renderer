@@ -35,7 +35,7 @@ and `v0.9.1` remain supported through `/v0_9`.
 
 - `createSurface` starts a surface, optionally supplying initial components and
   data in 1.0. Its `catalogId` selects an optional default catalog in 1.0 and is
-  required in the legacy protocols.
+  required in 0.9 and 0.9.1.
 - `updateComponents` supplies or replaces component definitions.
 - `updateDataModel` updates data that components can bind to.
 - `deleteSurface` removes the surface.
@@ -61,7 +61,7 @@ The catalog's own version
 suffix, such as `:v1`, is separate from the message's A2UI protocol version.
 
 `exportA2UIV1CatalogSchema` derives a 1.0 JSON Schema document from that catalog;
-`exportA2UICatalogSchema` exports legacy catalogs. Both come from the separate
+`exportA2UICatalogSchema` exports 0.9 and 0.9.1 catalogs. Both come from the separate
 `/catalog-schema` entry
 for agent guidance or server tooling. Your app handles delivery and configures
 server validation. See [Catalogs](./catalogs.md) for schemas, presenters, dynamic
@@ -97,7 +97,7 @@ convenience renderer. See [API](./api.md) for ingestion/replay rules and
 - A presenter uses `renderChild` for declared child references and `dispatch`
   from interaction handlers. Event context resolves against current surface
   data; your `onRendererMessage` callback chooses how to send the event
-  (`onAction` in the legacy API).
+  (`onAction` in 0.9 and 0.9.1).
 - Register functions explicitly. Render-time functions should be deterministic
   and side-effect free. In 1.0, functions declare their caller policy; agent calls
   travel through `onRendererMessage`, and renderer functions run only with the

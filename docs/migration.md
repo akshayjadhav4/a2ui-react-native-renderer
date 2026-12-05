@@ -5,8 +5,8 @@
 The root import now selects A2UI 1.0. The explicit `/v1` entry exports the same
 values and types. For agents still sending `v0.9` or `v0.9.1`, update the import
 from `a2ui-react-native-renderer` to `a2ui-react-native-renderer/v0_9`. Use
-`a2ui-react-native-renderer/v0_9/testing` for the legacy test harness.
-Both older wire versions continue to use the shared legacy implementation.
+`a2ui-react-native-renderer/v0_9/testing` for the 0.9 / 0.9.1 test harness.
+Both wire versions continue to use the shared `/v0_9` implementation.
 
 ### Upgrade catalog schemas to Zod 4
 

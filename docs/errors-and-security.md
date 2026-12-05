@@ -18,7 +18,7 @@ for an unconstrained array from the component count limit.
 Before publishing a surface update, the engine checks:
 
 - the selected protocol's message shape and operation (1.0 by default, or
-  v0.9/v0.9.1 through the legacy entry);
+  v0.9/v0.9.1 through `/v0_9`);
 - registered and unique catalog IDs;
 - component names and Zod property schemas;
 - duplicate or empty IDs and structural child markers;
