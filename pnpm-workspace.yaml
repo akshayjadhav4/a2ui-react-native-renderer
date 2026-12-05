@@ -8,5 +8,7 @@ patchedDependencies:
   metro@0.87.1: patches/metro@0.87.1.patch
 
 overrides:
-  "cross-spawn@>=7.0.0 <7.1.0": "7.1.0"
+  "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
   "shell-quote@<1.11.0": "1.11.0"
+  # Bob still requests glob 13; scope the security fix to its verified API use.
+  "react-native-builder-bob@0.43.0>glob": "14.0.6"
