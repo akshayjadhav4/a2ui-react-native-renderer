@@ -54,7 +54,7 @@ references are recorded as pending while known cycles and limits still fail.
 
 ### Render Resolver
 
-The resolver selects the surface catalog, resolves dynamic properties and
+The resolver selects the component's catalog (the surface catalog in 0.9 / 0.9.1), resolves dynamic properties and
 template scope, renders the presenter as a React component, and recursively renders explicit child
 references. Component and surface error boundaries prevent consumer presenter
 failures from escaping into the host application.
@@ -87,7 +87,8 @@ frame-time guarantee. Public APIs and protocol notifications remain unchanged.
 ## Invariants
 
 - Engine state is instance-scoped.
-- Catalog IDs are unique within an engine and match `createSurface.catalogId`.
+- Catalog IDs are unique within an engine. Supplied surface defaults and 1.0
+  component `@catalogId` values must select a registered catalog.
 - `root` is the reserved entry component for a renderable graph; its absence is
   a pending state.
 - Surface snapshots are immutable and revisioned.
@@ -121,8 +122,9 @@ systems, and application stores belong outside the package.
   JSON Schema document for agent guidance or server validation tooling. Apps
   own delivery and server-side validation; exporting does not negotiate a
   schema over the network.
-- `a2ui-react-native-renderer/testing`: optional real-engine harness with
-  recorded user actions. It supplies no mounting or assertion framework.
+- `a2ui-react-native-renderer/testing`: optional 1.0 real-engine harness with
+  recorded outbound envelopes. `/v0_9/testing` records 0.9 / 0.9.1 actions.
+  Neither supplies a mounting or assertion framework.
 
 The native root does not import either optional entry. Both optional entries
 can load in Node; the app's own catalog module must also be compatible with

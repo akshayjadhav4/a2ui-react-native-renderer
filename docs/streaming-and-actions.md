@@ -1,9 +1,8 @@
 # Streaming And Actions
 
-The detailed examples below cover A2UI 0.9 and 0.9.1 through
-`a2ui-react-native-renderer/v0_9`. For A2UI 1.0, use the root or `/v1`
-with the [current public API](./api.md#a2ui-10) and
-[migration guide](./migration.md#upgrading-to-npm-20).
+Examples use **A2UI 1.0** through the root import or `/v1`. For **A2UI 0.9
+and 0.9.1**, use `/v0_9` and the [version-specific differences](#a2ui-09-and-091)
+below. Keep the catalog and engine on the same protocol entry.
 
 The renderer processes A2UI messages; it does not own the stream carrying them.
 AG-UI, HTTP, WebSocket, SSE, local fixtures, and on-device inference can all feed
@@ -11,7 +10,7 @@ the same engine.
 
 ## Runnable Expo Example
 
-The [Expo chat demo](../example/expo/README.md#run-the-chat-demo) shows two ways
+The [Expo playground](../example/expo/README.md#run-the-chat-demo) shows two ways
 to feed the renderer. Restaurant Demo replays bundled A2UI messages for 0.9,
 0.9.1, and 1.0 without an API key. Gemini streams text and A2UI 1.0 operations
 over AG-UI from an Expo Router endpoint. Generated form actions send their
@@ -20,12 +19,17 @@ to enable Gemini.
 
 ## Message Lifecycle
 
-For v0.9 and v0.9.1, the runtime accepts:
+For A2UI 1.0, the surface lifecycle uses:
 
-1. `createSurface` to establish a surface and catalog ID;
-2. `updateDataModel` to initialize or change bound data;
+1. `createSurface` to establish a surface, optionally with initial `components`,
+   `dataModel`, and a default `catalogId`;
+2. `updateDataModel` to change bound data;
 3. `updateComponents` to add or replace graph components;
 4. `deleteSurface` to remove the surface.
+
+A component can select its own registered catalog with `@catalogId`; otherwise
+it uses the surface default. `updateDataModel` requires `value`, with `null`
+deleting the target.
 
 Messages may arrive incrementally. Component definitions sent before `root` are
 buffered. A surface renders as soon as its reserved `root` definition arrives;
@@ -59,29 +63,39 @@ import { Text } from "react-native";
 import {
   A2UISurface,
   useA2UIEngine,
-  type A2UIMessage,
   type A2UIRendererError,
-  type A2UIUserAction,
-} from "a2ui-react-native-renderer/v0_9";
+  type A2UIRendererToAgentMessage,
+} from "a2ui-react-native-renderer";
 
 type DisplayItem =
   | { kind: "surface"; id: string; surfaceId: string }
   | { kind: "message"; id: string; text: string };
 
 type MessageSource = {
-  onA2UIMessage(handler: (message: A2UIMessage) => void): () => void;
+  onA2UIMessage(handler: (message: unknown) => void): () => void;
 };
 
 type Props = {
   source: MessageSource;
   items: readonly DisplayItem[];
-  onAction: (action: A2UIUserAction) => void | Promise<void>;
+  onRendererMessage: (
+    message: A2UIRendererToAgentMessage,
+  ) => void | Promise<void>;
   onError: (error: A2UIRendererError) => void;
 };
 
 // catalog is your app-owned component catalog.
-export function Transcript({ source, items, onAction, onError }: Props) {
-  const engine = useA2UIEngine({ catalogs: [catalog], onAction, onError });
+export function Transcript({
+  source,
+  items,
+  onRendererMessage,
+  onError,
+}: Props) {
+  const engine = useA2UIEngine({
+    catalogs: [catalog],
+    onRendererMessage,
+    onError,
+  });
 
   useEffect(
     () =>
@@ -113,8 +127,8 @@ The engine owns surface content; the transcript owns where it appears.
 The `Text` above is an app-owned React Native component.
 
 Keep the catalog objects, their order, and effective resource limits unchanged
-while mounted. New inline containers with equivalent values are accepted.
-`onAction` and `onError` may change; future events use the latest callbacks.
+while mounted, including `functionTimeoutMs` if configured. New inline containers with equivalent values are accepted.
+`onRendererMessage` and `onError` may change; future events use the latest callbacks.
 Changing construction settings throws a configuration error. Remount the
 transcript owner with a different key to create a fresh engine.
 
@@ -168,8 +182,9 @@ limit is rejected in full.
 An unresolved nonempty child ID does not cause an error. Malformed components,
 empty IDs, known cycles, excessive known depth, and resource-limit violations
 still reject that one update atomically; a later valid update can recover the
-surface. `onError` receives structured details if the app wants to send agent
-feedback through its own transport.
+surface. `onError` receives local diagnostics. In 1.0, `onRendererMessage`
+also delivers protocol-defined errors and function messages; transport them
+through the same connection as actions.
 
 Do not render raw operation JSON as assistant text. Parse the transport payload,
 pass only message objects to the engine, and expose failures through `onError`.
@@ -177,64 +192,71 @@ pass only message objects to the engine, and expose failures through `onError`.
 ## Action Round Trip
 
 When a presenter dispatches an event action, the engine resolves context from
-the current surface data model and calls `onAction` with an official
-`A2UIUserAction`:
+the current surface data model and calls `onRendererMessage` with the complete
+`{ version: "1.0", action }` envelope. The same callback delivers outbound
+function requests, results, and protocol errors. Forward the envelope unchanged
+through your app's transport:
 
 ```tsx
+import { createA2UIEngine } from "a2ui-react-native-renderer";
+
 const engine = createA2UIEngine({
   catalogs: [catalog],
-  onAction(action) {
-    const surface = engine.getSurface(action.surfaceId);
-    if (surface) sendToAgent({ version: surface.version, action });
-  },
+  onRendererMessage: (message) => sendToAgent(message),
 });
 
-function sendToAgent(content: unknown): void {
+function sendToAgent(content: unknown): void | Promise<void> {
   // This example dedicates one engine to one receiving backend.
-  const clientDataModel = engine.getClientDataModel(
+  const rendererDataModel = engine.getRendererDataModel(
     engine.getSnapshot().surfaceIds,
   );
-  agent.send({
+  return agent.send({
     content,
-    metadata: clientDataModel ? { a2uiClientDataModel: clientDataModel } : {},
+    metadata: {
+      a2uiRendererCapabilities: engine.getRendererCapabilities(),
+      ...(rendererDataModel
+        ? { a2uiRendererDataModel: rendererDataModel }
+        : {}),
+    },
   });
 }
 
 // Chat messages use the same sending function as actions.
-sendToAgent({ text: "Please confirm my order" });
+void sendToAgent({ text: "Please confirm my order" });
 ```
 
 `agent.send` and its outer payload are illustrative app-owned transport code.
-Adapt them to your backend. The official action envelope is `{ version, action }`;
-`a2uiClientDataModel` is separate transport metadata, not a field inside that
-A2UI action envelope. Apps can also handle actions locally without sending them.
+Adapt them to your backend. `a2uiRendererCapabilities` and
+`a2uiRendererDataModel` are separate transport metadata, not fields added to the
+A2UI action envelope. The default capabilities list registered catalog IDs;
+inline catalog documents require the agent's `acceptsInlineCatalogs` opt-in.
+See the [API reference](./api.md#a2ui-10) for negotiation options. Apps can
+also handle actions locally without sending them.
 
 ### Attach the Current Data Model
 
-The server opts in by setting `sendDataModel: true` in `createSurface`.
-`getClientDataModel(surfaceIds)` checks that flag automatically: developers call
-it in one sending function instead of tracking flags or input edits themselves.
-The result contains the **full current accepted model**, including local edits
-and untouched fields, for each selected opted-in surface.
+The agent opts in by setting `sendDataModel: true` in `createSurface`.
+`getRendererDataModel(surfaceIds)` checks that flag automatically. The result
+contains the **full current accepted model**, including local edits and
+untouched fields, for each selected opted-in surface.
 
-Call it when preparing every outgoing message to the creating server, including
+Call it when preparing outgoing messages to the creating agent, including
 chat messages. Include all that destination's active surfaces in the selection.
 For an engine shared across backends, supply only IDs owned by the receiving
 backend; the helper cannot infer ownership. There is no default global selection.
 
 The helper excludes missing, deleted and opted-out surfaces, deduplicates IDs,
 and returns `undefined` if nothing qualifies. Otherwise it returns a detached,
-deeply frozen `{ version, surfaces }` value to place under `a2uiClientDataModel`.
-It sends no network messages and does not change engine state or invoke callbacks.
-Snapshots expose readonly creation `version` and `sendDataModel` fields; updates
-retain them and recreation resets them from the new creation message.
+deeply frozen `{ version: "1.0", surfaces }` value to place under
+`a2uiRendererDataModel`. It sends no network messages and does not change engine
+state or invoke callbacks. Snapshots expose readonly creation `version` and
+`sendDataModel` fields; updates retain them.
 
-Included models must be JSON objects and share one creation version. Mixed
-versions, array/scalar roots or non-JSON values cause a synchronous `TypeError`
-without a partial result or `onError` call. Nested arrays of JSON values are valid;
-`undefined` array slots are not JSON values. Handle preparation failures at your
-app's sending boundary instead of silently sending without requested data.
-Existing rendering of non-object data models remains supported.
+Included models must be JSON objects. An array or scalar root causes a
+synchronous `TypeError` without a partial result or `onError` call. Nested JSON
+arrays are valid; deleted array slots are serialized as `null`. Handle preparation
+failures at your app's sending boundary instead of silently sending without
+requested data. Rendering non-object data models remains supported.
 
 Do not add a visible fake user message unless that is an intentional product
 choice. Action-only turns can remain protocol events while the server responds
@@ -249,3 +271,33 @@ unmounting does not retire an engine owned by a still-mounted ancestor.
 Call `engine.dispose()` when an application-owned engine will never be used
 again. Disposal releases protocol state and package subscriptions.
 Do not dispose an engine merely because one surface was deleted.
+
+## A2UI 0.9 And 0.9.1
+
+Use `a2ui-react-native-renderer/v0_9` for catalog and rendering imports. Keep the
+same engine ownership, subscription cleanup, progressive rendering, and batch
+recovery patterns. These versions require a surface `catalogId` and separate
+`updateComponents` / `updateDataModel` messages for initial content. Use
+`version: "v0.9"` or `"v0.9.1"` and `{ path: "/name" }` bindings.
+
+Replace `onRendererMessage` with `onAction`. It receives the action body rather
+than a 1.0 envelope, so the app adds the surface's wire version when forwarding:
+
+```tsx
+import { createA2UIEngine } from "a2ui-react-native-renderer/v0_9";
+
+const engine = createA2UIEngine({
+  catalogs: [catalog],
+  onAction(action) {
+    const surface = engine.getSurface(action.surfaceId);
+    if (surface) return agent.send({ version: surface.version, action });
+  },
+});
+```
+
+For opted-in data, use `getClientDataModel(surfaceIds)` and the transport
+metadata key `a2uiClientDataModel`. The helper requires included models to be
+JSON objects with the same creation version; mixing 0.9 and 0.9.1 in one result
+throws. Unlike 1.0 renderer metadata, it rejects non-JSON array slots. Report
+local errors through `onError`; the 1.0 function exchange and capability helpers
+are not part of these entries. See the [migration guide](./migration.md).
