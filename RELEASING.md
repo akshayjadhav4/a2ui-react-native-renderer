@@ -27,7 +27,7 @@ the package-owned protocol core, hook/direct-surface and explicit-engine
 lifetimes, progressive graphs, binding setters, actions/errors, reactivity,
 catalog export, and the optional testing entry. Check links and compile the
 guide fixtures with `pnpm typecheck`; run the documentation tests and package
-contents check. Confirm that `tasks/` remains local and absent from the tarball.
+contents check. Confirm the tarball contains only intended release files.
 
 Present corrections, verification results and unresolved limitations to the
 maintainer, and obtain explicit confirmation before publishing. This is a
@@ -67,6 +67,9 @@ approval automatically. Reaudit affected sections if the candidate changes.
    pnpm audit
    ```
 
+   Review dependency audit results before publishing and record unresolved
+   findings in the release review notes.
+
 5. Review the real packed artifact:
 
    ```sh
@@ -85,10 +88,6 @@ approval automatically. Reaudit affected sections if the candidate changes.
    git status --short
    ```
 
-   Keep installed agent skills local. Exclude `.agents/` and `skills-lock.json`
-   through `.git/info/exclude` so they neither enter commits nor prevent the
-   clean-worktree publish guard from checking the release.
-
 ## 2.0 Compatibility Review
 
 - npm package version `2.0.0` makes A2UI protocol `1.0` the default API.
@@ -99,26 +98,6 @@ approval automatically. Reaudit affected sections if the candidate changes.
   with Zod 4 and do not pass schemas from the `zod/v3` compatibility entry.
 - Confirm the candidate tarball builds in both isolated Expo and bare React
   Native consumers on iOS and Android. `release:check` exercises these paths.
-- Review current dependency advisories separately from renderer bundle contents.
-  The library declares peer dependencies; the example and development tools
-  still have their own dependency graph and security maintenance requirements.
-  The 2026-12-05 audit has no critical findings after the workspace fixes, but
-  retains 44 high findings across nine package names. The renderer's own Zod
-  peer now requires the fixed 4.x release, but the example's official SDK still
-  resolves `@a2ui/agent → @a2ui/web_core → zod@3.25.76`.
-  [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
-  lists a fix in 4.6.6. The example now rejects a model reply that exceeds
-  64 KiB of cumulative UTF-8 chunk bytes before feeding the offending chunk to
-  the SDK, aborts the provider, and reports a retryable error. Tests cover
-  oversized invalid arrays, multibyte text, cumulative chunks and retry. This
-  bounds parser input but does not patch the SDK or remove its audit finding;
-  keep the upstream dependency remediation open. Do not override its
-  incompatible dependency or suppress the audit. A successful build gate alone
-  does not clear the security review.
-  Track remaining tooling/example findings with their dependency paths.
-  New audit findings since December 3 include `cross-spawn` through ESLint
-  (GHSA-w3gc-668g-rf8f, high, fixed in 7.1.1) and `glob` through builder-bob
-  (GHSA-c6wh-w8c3-cv3g, moderate, fixed in 14.0.6); review these separately.
 - Repeat the native Replay flows for all three protocols and a live Gemini form
   submission on the candidate. Check VoiceOver/TalkBack behavior and Replay with
   the agent endpoint unavailable. Production JS bundle checks do not exercise

@@ -29,10 +29,6 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
-- Fresh Expo demo builds now apply the Worklets-recommended Metro patch for
-  generated worklet files. This tooling patch is local to the example workspace;
-  renderer consumers do not need Worklets or the patch.
-- Workspace tooling resolves patched `cross-spawn` and `shell-quote` versions.
 - Oversized constrained catalog collections reject before parsing elements,
   using patched Zod 4. Oversized component lists are rejected before wire
   validation using the existing component limit, including inline 1.0 creation.

@@ -17,12 +17,6 @@ imports remain `import { z } from "zod"`. Zod 3 schemas, including schemas from
 are bypassed. Existing wire payloads do not need a change for this dependency
 migration.
 
-This requirement addresses
-[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5):
-constrained collections must fail their upper size bound before parsing elements.
-Do not override a third-party library's Zod 3 dependency to Zod 4 without testing
-that library's schema APIs.
-
 Common authoring updates:
 
 ```ts

@@ -58,10 +58,6 @@ before passing it to the official A2UI SDK. Markdown and A2UI JSON share this
 budget. A chunk that would exceed it is rejected, the provider is aborted, and
 the chat offers Retry; UI already streamed remains visible. This is separate
 from the renderer's component/data limits and Gemini's 4,000-token output cap.
-The SDK still brings Zod 3 through `@a2ui/web_core`; the byte limit bounds its
-input but does not remove the dependency advisory. Keep that finding open until
-the SDK ships a compatible fix. This SDK is used by the example server and is
-not a dependency of the published renderer.
 
 Gemini mode uses 15 non-media A2UI 1.0 Basic components. Each exported component
 has a description to help Gemini compose layouts from the available native
