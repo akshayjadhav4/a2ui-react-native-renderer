@@ -51,7 +51,7 @@ export type {
 } from "./protocol/v1_0/actions.js";
 export type { ChildList as A2UIChildList } from "./protocol/v0_9/commonSchemas.js";
 export type { FunctionCall as A2UIFunctionCallValue } from "./protocol/v1_0/functions.js";
-import type { z } from "zod";
+import type { z } from "zod/v4";
 import type {
   DataBindingSchema,
   DynamicBooleanSchema,

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 import type { A2UIExtensionMetadata } from "../../catalog/types.js";
 import { markA2UISchema } from "../schemaMarker.js";
 import { cloneJson, isJsonObject } from "./json.js";

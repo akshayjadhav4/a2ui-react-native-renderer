@@ -12,7 +12,7 @@ import { useEngineInstance } from "../../react/useEngineInstance.js";
 import { useRenderingSurface } from "../../react/hooks.js";
 import { createA2UIEngine, type EngineOptions } from "./core.js";
 import type { AgentMessageSchema } from "./wireSchemas.js";
-import type { z } from "zod";
+import type { z } from "zod/v4";
 
 export type { Engine as A2UIEngine } from "./types.js";
 import type { Engine as A2UIEngine } from "./types.js";

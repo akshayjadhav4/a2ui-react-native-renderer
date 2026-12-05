@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type { z } from "zod/v4";
 
 export type A2UISchemaMarker =
   | "Action"
@@ -20,16 +20,17 @@ interface MarkerStamp {
   readonly baseline: Readonly<Record<string, unknown>>;
 }
 
-export function markA2UISchema<Schema extends z.ZodTypeAny>(
+export function markA2UISchema<Schema extends z.ZodType>(
   schema: Schema,
   marker: A2UISchemaMarker,
   protocol: MarkerStamp["protocol"] = "0.9",
 ): Schema {
-  const definition = schema._def as Record<string, unknown>;
+  const definition = schema._zod.def as typeof schema._zod.def &
+    Record<string, unknown>;
   const baseline = Object.fromEntries(
     Object.entries(definition).filter(([key]) => key !== "description"),
   );
-  Object.defineProperty(schema._def, markerKey, {
+  Object.defineProperty(schema._zod.def, markerKey, {
     value: { name: marker, protocol, baseline } satisfies MarkerStamp,
     enumerable: true,
   });
@@ -37,20 +38,47 @@ export function markA2UISchema<Schema extends z.ZodTypeAny>(
 }
 
 export function getA2UISchemaMarker(
-  schema: z.ZodTypeAny,
+  schema: z.ZodType,
 ): MarkerStamp | undefined {
-  return (schema._def as Record<symbol, MarkerStamp | undefined>)[markerKey];
+  return (
+    schema._zod.def as typeof schema._zod.def & {
+      readonly [markerKey]?: MarkerStamp;
+    }
+  )[markerKey];
 }
 
-export function isA2UISchemaMarkerUnchanged(schema: z.ZodTypeAny): boolean {
-  const stamp = (schema._def as Record<symbol, MarkerStamp | undefined>)[
-    markerKey
-  ];
+export function isA2UISchemaMarkerUnchanged(schema: z.ZodType): boolean {
+  const stamp = getA2UISchemaMarker(schema);
   if (stamp === undefined) return true;
-  const definition = schema._def as Record<string, unknown>;
+  const definition = schema._zod.def as typeof schema._zod.def &
+    Record<string, unknown>;
   const keys = Object.keys(definition).filter((key) => key !== "description");
   return (
     keys.length === Object.keys(stamp.baseline).length &&
-    keys.every((key) => definition[key] === stamp.baseline[key])
+    keys.every((key) =>
+      sameDefinitionValue(key, definition[key], stamp.baseline[key]),
+    )
   );
+}
+
+function sameDefinitionValue(
+  key: string,
+  current: unknown,
+  baseline: unknown,
+): boolean {
+  if (key !== "shape" || !isRecord(current) || !isRecord(baseline))
+    return current === baseline;
+  // Zod 4's lazy shape getter can return a new container with the same schemas.
+  const names = Object.keys(current);
+  return (
+    names.length === Object.keys(baseline).length &&
+    names.every(
+      (name) =>
+        Object.hasOwn(baseline, name) && current[name] === baseline[name],
+    )
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
 }

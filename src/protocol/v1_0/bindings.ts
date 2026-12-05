@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 import type { A2UIPropBindingRules } from "../../rendering/resolveProps.js";
 import {
   matchesA2UIDynamicKind,
@@ -35,7 +35,7 @@ export const CallSchema = z.union([IndexCallSchema, FunctionCallSchema]);
 
 export const DynamicNumberSchema = markA2UISchema(
   z
-    .union([z.number().finite(), DataBindingSchema, CallSchema])
+    .union([z.number(), DataBindingSchema, CallSchema])
     .describe("A2UI:DynamicNumber"),
   "DynamicNumber",
   "1.0",

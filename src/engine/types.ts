@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type { z } from "zod/v4";
 
 import type {
   A2UIFunctionDefinition,
@@ -9,13 +9,13 @@ import type { A2UIUserAction } from "../types/messages.js";
 import type { A2UIResourceLimits } from "../validation/limits.js";
 
 export interface A2UIRegisteredComponent {
-  readonly schema: z.AnyZodObject;
+  readonly schema: z.ZodObject;
   readonly presenter: unknown;
   readonly description?: string;
 }
 
 export interface A2UIRegisteredCatalog {
-  readonly themeSchema?: z.AnyZodObject | undefined;
+  readonly themeSchema?: z.ZodObject | undefined;
   readonly id: string;
   readonly components: Readonly<Record<string, A2UIRegisteredComponent>>;
   readonly functions: readonly A2UIFunctionDefinition[];

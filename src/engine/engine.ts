@@ -1,4 +1,5 @@
 import { createEngineSnapshot } from "./snapshot.js";
+import { validateCatalogSchemas } from "../catalog/validateSchemas.js";
 import {
   createBindingRules,
   readLegacyBindingPath,
@@ -25,6 +26,7 @@ const EMPTY_ERRORS: readonly A2UIRendererError[] = Object.freeze([]);
 
 export function createA2UIEngine(options: A2UIEngineOptions): A2UIEngine {
   validateCatalogs(options.catalogs);
+  validateCatalogSchemas(options.catalogs);
   const limits = resolveA2UIResourceLimits(options.limits);
 
   const core = new A2UIProtocolCore(options.catalogs, limits);

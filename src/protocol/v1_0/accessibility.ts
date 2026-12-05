@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 import type { A2UIAccessibility } from "../../catalog/types.js";
 import {
   CallSchema,

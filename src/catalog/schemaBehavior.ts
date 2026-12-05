@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 
 export type A2UISchemaBehavior =
   | {
@@ -9,7 +9,7 @@ export type A2UISchemaBehavior =
       readonly type: "DYNAMIC";
       readonly kind: A2UIDynamicKind;
       readonly allowsNull: boolean;
-      readonly literalSchemas?: readonly z.ZodTypeAny[];
+      readonly literalSchemas?: readonly z.ZodType[];
     }
   | { readonly type: "ARRAY"; readonly element: A2UISchemaBehavior }
   | {
@@ -51,12 +51,12 @@ export function matchesA2UIDynamicKind(
 }
 
 export function inspectA2UISchemaBehavior(
-  schema: z.ZodTypeAny,
+  schema: z.ZodType,
 ): A2UISchemaBehavior {
   return inspect(schema);
 }
 
-function inspect(schema: z.ZodTypeAny, key?: string): A2UISchemaBehavior {
+function inspect(schema: z.ZodType, key?: string): A2UISchemaBehavior {
   if (key === "checks") {
     return { type: "CHECKABLE" };
   }
@@ -81,7 +81,7 @@ function inspect(schema: z.ZodTypeAny, key?: string): A2UISchemaBehavior {
   }
 
   if (current instanceof z.ZodUnion) {
-    const options = current.options as unknown as readonly z.ZodTypeAny[];
+    const options = current.options as unknown as readonly z.ZodType[];
     if (options.some((option) => hasFields(option, "event"))) {
       return { type: "ACTION" };
     }
@@ -105,7 +105,7 @@ function inspect(schema: z.ZodTypeAny, key?: string): A2UISchemaBehavior {
     const element: unknown = current.element;
     return {
       type: "ARRAY",
-      element: inspect(element as z.ZodTypeAny),
+      element: inspect(element as z.ZodType),
     };
   }
 
@@ -114,7 +114,7 @@ function inspect(schema: z.ZodTypeAny, key?: string): A2UISchemaBehavior {
       type: "OBJECT",
       shape: Object.fromEntries(
         Object.entries(
-          current.shape as Readonly<Record<string, z.ZodTypeAny>>,
+          current.shape as Readonly<Record<string, z.ZodType>>,
         ).map(([name, child]) => [name, inspect(child, name)]),
       ),
     };
@@ -131,9 +131,7 @@ function taggedDynamicKind(tag: string): A2UIDynamicKind {
   return "unknown";
 }
 
-function inferredDynamicKind(
-  options: readonly z.ZodTypeAny[],
-): A2UIDynamicKind {
+function inferredDynamicKind(options: readonly z.ZodType[]): A2UIDynamicKind {
   const literalKinds = new Set<A2UIDynamicKind>();
   for (const option of options) {
     if (hasFields(option, "path") || hasFields(option, "call")) {
@@ -148,7 +146,7 @@ function inferredDynamicKind(
     : "unknown";
 }
 
-function literalSchemaKind(schema: z.ZodTypeAny): A2UIDynamicKind {
+function literalSchemaKind(schema: z.ZodType): A2UIDynamicKind {
   const current = unwrap(schema);
   if (current instanceof z.ZodString || current instanceof z.ZodEnum) {
     return "string";
@@ -156,11 +154,14 @@ function literalSchemaKind(schema: z.ZodTypeAny): A2UIDynamicKind {
   if (current instanceof z.ZodNumber) return "number";
   if (current instanceof z.ZodBoolean) return "boolean";
   if (current instanceof z.ZodLiteral) {
-    return literalKind(current.value as unknown);
+    const kinds = new Set([...current.values].map(literalKind));
+    return kinds.size === 1
+      ? (kinds.values().next().value ?? "unknown")
+      : "unknown";
   }
   if (
     current instanceof z.ZodArray &&
-    unwrap(current.element as z.ZodTypeAny) instanceof z.ZodString
+    unwrap(current.element as z.ZodType) instanceof z.ZodString
   ) {
     return "string-list";
   }
@@ -174,28 +175,25 @@ function literalKind(value: unknown): A2UIDynamicKind {
   return "unknown";
 }
 
-function unwrap(schema: z.ZodTypeAny): z.ZodTypeAny {
+function unwrap(schema: z.ZodType): z.ZodType {
   let current = schema;
   while (
     current instanceof z.ZodOptional ||
     current instanceof z.ZodNullable ||
     current instanceof z.ZodDefault
   ) {
-    const unwrapped: unknown =
-      current instanceof z.ZodDefault
-        ? current.removeDefault()
-        : current.unwrap();
-    current = unwrapped as z.ZodTypeAny;
+    const unwrapped: unknown = current.unwrap();
+    current = unwrapped as z.ZodType;
   }
   return current;
 }
 
-function hasFields(schema: z.ZodTypeAny, ...keys: readonly string[]): boolean {
+function hasFields(schema: z.ZodType, ...keys: readonly string[]): boolean {
   const current = unwrap(schema);
   return (
     current instanceof z.ZodObject &&
     keys.every(
-      (key) => key in (current.shape as Readonly<Record<string, z.ZodTypeAny>>),
+      (key) => key in (current.shape as Readonly<Record<string, z.ZodType>>),
     )
   );
 }

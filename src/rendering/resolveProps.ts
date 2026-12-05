@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type { z } from "zod/v4";
 
 import type { A2UIResolvedChild } from "../catalog/types.js";
 import {
@@ -45,7 +45,7 @@ interface PropResolutionContext {
 }
 
 export function resolvePresenterProps(
-  schema: z.AnyZodObject,
+  schema: z.ZodObject,
   rawProps: Readonly<Record<string, unknown>>,
   dataModel: unknown,
   scopePath: string,

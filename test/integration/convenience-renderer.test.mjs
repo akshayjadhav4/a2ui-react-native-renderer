@@ -156,7 +156,10 @@ const catalog = defineA2UICatalog({
         React.createElement("NativeText", null, props.text),
     },
     Button: {
-      schema: z.object({ label: z.string(), action: z.record(z.unknown()) }),
+      schema: z.object({
+        label: z.string(),
+        action: z.record(z.string(), z.unknown()),
+      }),
       presenter: ({ props, dispatch }) =>
         React.createElement(
           "NativeButton",

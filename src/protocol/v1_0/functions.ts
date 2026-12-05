@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 import { A2UIFunctionInvocationError } from "../../errors/functionInvocation.js";
 import { cloneJson } from "./json.js";
 
@@ -21,11 +21,11 @@ export const ValidationResultSchema = z
     message: z.string().optional(),
     severity: z.enum(["error", "warning", "info"]).optional(),
   })
-  .passthrough();
+  .loose();
 
 export interface FunctionDefinition {
   readonly name: string;
-  readonly args: z.AnyZodObject;
+  readonly args: z.ZodObject;
   readonly execute?: (args: never) => unknown;
   readonly returnType: z.infer<typeof ReturnType>;
   readonly allowedCallers?: z.infer<typeof Caller>;
@@ -37,7 +37,7 @@ export const FunctionCallSchema = z
   .object({
     "@call": z.string().regex(Identifier),
     catalogId: z.string().optional(),
-    args: z.record(z.unknown()).optional(),
+    args: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 

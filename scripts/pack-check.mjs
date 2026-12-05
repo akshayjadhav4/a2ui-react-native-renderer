@@ -143,6 +143,10 @@ function assertPackageMetadata(packageJson, packageRoot) {
     );
   }
 
+  if (packageJson.peerDependencies?.zod !== ">=4.6.6 <5") {
+    throw new Error("Packed renderer must require patched Zod 4.6.6 or newer");
+  }
+
   const forbiddenDependencies = [
     "@a2ui/web_core",
     "lit",

@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type { z } from "zod/v4";
 
 import {
   convertCatalogObjectSchema,
@@ -14,7 +14,7 @@ import {
 const IDENTIFIER = /^[\p{XID_Start}_][\p{XID_Continue}]*$/u;
 
 interface ComponentDefinition extends ComponentPlacement, CheckableComponent {
-  readonly schema: z.AnyZodObject;
+  readonly schema: z.ZodObject;
   readonly presenter?: (...args: never[]) => unknown;
   readonly description?: string;
 }

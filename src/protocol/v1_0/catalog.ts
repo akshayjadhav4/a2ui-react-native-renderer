@@ -1,6 +1,6 @@
 import type { ResolvedProps } from "../../catalog/resolvePropTypes.js";
 import type { ReactNode } from "react";
-import type { z } from "zod";
+import type { z } from "zod/v4";
 import { validateA2UIComponentDefinition } from "../../catalog/defineComponent.js";
 import type {
   A2UIBindingScope,
@@ -43,9 +43,9 @@ export interface A2UIPresenterProps<Props extends object> {
 export type A2UIPresenter<Props extends object> = (
   props: A2UIPresenterProps<Props>,
 ) => ReactNode;
-export type A2UIComponentSchemas = Readonly<Record<string, z.AnyZodObject>>;
+export type A2UIComponentSchemas = Readonly<Record<string, z.ZodObject>>;
 export interface A2UIComponentDefinition<
-  Schema extends z.AnyZodObject = z.AnyZodObject,
+  Schema extends z.ZodObject = z.ZodObject,
 > extends ComponentPlacement {
   readonly schema: Schema;
   readonly presenter: A2UIPresenter<A2UIResolvedProps<z.output<Schema>>>;
@@ -74,7 +74,7 @@ export interface A2UIFunctionReturnMap {
 }
 export type A2UIFunctionReturnKind = keyof A2UIFunctionReturnMap;
 export interface A2UIFunctionDefinition<
-  Args extends z.AnyZodObject = z.AnyZodObject,
+  Args extends z.ZodObject = z.ZodObject,
   Kind extends A2UIFunctionReturnKind = A2UIFunctionReturnKind,
 > extends Omit<FunctionDefinition, "args" | "execute" | "returnType"> {
   readonly args: Args;
@@ -104,7 +104,7 @@ export interface A2UICatalog<
 
 const identifier = /^[\p{XID_Start}_]\p{XID_Continue}*$/u;
 
-export function defineA2UIComponent<const Schema extends z.AnyZodObject>(
+export function defineA2UIComponent<const Schema extends z.ZodObject>(
   definition: A2UIComponentDefinition<Schema>,
 ): A2UIComponentDefinition<Schema> {
   validateA2UIComponentDefinition(definition);
@@ -131,7 +131,7 @@ export function defineA2UIComponent<const Schema extends z.AnyZodObject>(
 }
 
 export function defineA2UIFunction<
-  const Args extends z.AnyZodObject,
+  const Args extends z.ZodObject,
   const Kind extends A2UIFunctionReturnKind,
 >(
   definition: A2UIFunctionDefinition<Args, Kind>,

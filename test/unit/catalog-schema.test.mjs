@@ -254,6 +254,68 @@ test("unsupported Zod behavior fails at the exact component property", () => {
   }
 });
 
+test("Zod 4 refinements and formats cannot silently disappear from catalog export", () => {
+  const schemas = [
+    z.boolean().refine(() => false),
+    z.literal("value").refine(() => false),
+    z.enum(["a", "b"]).refine(() => false),
+    z.object({ text: z.string() }).refine(() => false),
+    z.union([z.string(), z.number()]).refine(() => false),
+    z
+      .string()
+      .optional()
+      .refine(() => false),
+    z.email(),
+    z.int32(),
+    z.literal(["a", "b"]),
+    z.enum({ A: 1, B: 2 }),
+  ];
+  for (const value of schemas) {
+    const source = defineA2UICatalog({
+      id: "urn:test:zod4-export",
+      components: {
+        Text: { schema: z.object({ value }), presenter: () => null },
+      },
+    });
+    assert.throws(
+      () => exportA2UICatalogSchema(source),
+      /Unsupported catalog schema at components.Text.value/,
+    );
+  }
+  const refinedRoot = defineA2UICatalog({
+    id: "urn:test:refined-root",
+    components: {
+      Text: {
+        schema: z.object({ text: z.string() }).refine(() => false),
+        presenter: () => null,
+      },
+    },
+  });
+  assert.throws(
+    () => exportA2UICatalogSchema(refinedRoot),
+    /Unsupported catalog schema at components.Text/,
+  );
+});
+
+test("Zod 4 integer catalog schemas preserve safe-integer bounds", () => {
+  for (const schema of [z.int(), z.number().int()]) {
+    const source = defineA2UICatalog({
+      id: "urn:test:zod4-integer",
+      components: {
+        Text: { schema: z.object({ count: schema }), presenter: () => null },
+      },
+    });
+    assert.deepEqual(
+      exportA2UICatalogSchema(source).components.Text.allOf[2].properties.count,
+      {
+        type: "integer",
+        minimum: Number.MIN_SAFE_INTEGER,
+        maximum: Number.MAX_SAFE_INTEGER,
+      },
+    );
+  }
+});
+
 test("component root shapes that cannot match renderer props fail export", () => {
   for (const [name, schema] of [
     ["id", z.object({ id: z.string().optional() })],
@@ -444,6 +506,31 @@ test("rejects a modified marker when its reference would lose a constraint", () 
   );
 });
 
+test("Zod 4 object-marker shape cloning preserves references but not altered fields", () => {
+  const marker = A2UIDataBindingSchema.describe(
+    "Binding supplied by the agent",
+  );
+  marker.parse({ path: "/name" });
+  const make = (schema) =>
+    defineA2UICatalog({
+      id: "urn:test:object-marker",
+      components: {
+        Text: { schema: z.object({ value: schema }), presenter: () => null },
+      },
+    });
+  const property = exportA2UICatalogSchema(make(marker)).components.Text
+    .allOf[2].properties.value;
+  assert.equal(
+    property.$ref,
+    "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding",
+  );
+  assert.equal(property.description, "Binding supplied by the agent");
+  assert.throws(
+    () => exportA2UICatalogSchema(make(marker.extend({ extra: z.string() }))),
+    /Unsupported catalog schema at components.Text.value/,
+  );
+});
+
 test("exports function wire arguments and preserves runtime returnType behavior", () => {
   let executions = 0;
   const formatCount = defineA2UIFunction({
@@ -477,7 +564,11 @@ test("exports function wire arguments and preserves runtime returnType behavior"
   ]);
   const count = document.functions.formatCount.properties.args.properties.count;
   assert.deepEqual(count.anyOf, [
-    { type: "integer" },
+    {
+      type: "integer",
+      minimum: Number.MIN_SAFE_INTEGER,
+      maximum: Number.MAX_SAFE_INTEGER,
+    },
     {
       $ref: "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding",
     },

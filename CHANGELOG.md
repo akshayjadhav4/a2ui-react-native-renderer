@@ -9,6 +9,9 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Breaking changes
 
+- All protocol entries require Zod ≥4.6.6 <5. Rebuild catalogs with Zod 4;
+  Zod 3 schemas are rejected, including through direct engine construction.
+  See the migration guide for record schemas, defaults, and safe integers.
 - The root and `/v1` exports use A2UI 1.0. Move existing 0.9 and 0.9.1 imports
   to `a2ui-react-native-renderer/v0_9` and legacy test helpers to `/v0_9/testing`.
 - The default API uses `onRendererMessage`, 1.0 binding syntax and catalogs,
@@ -30,6 +33,9 @@ project follows [Semantic Versioning](https://semver.org/).
   generated worklet files. This tooling patch is local to the example workspace;
   renderer consumers do not need Worklets or the patch.
 - Workspace tooling resolves patched `cross-spawn` and `shell-quote` versions.
+- Oversized constrained catalog collections reject before parsing elements,
+  using patched Zod 4. Oversized component lists are rejected before wire
+  validation using the existing component limit, including inline 1.0 creation.
 
 ## [1.0.0] - 2026-10-15
 

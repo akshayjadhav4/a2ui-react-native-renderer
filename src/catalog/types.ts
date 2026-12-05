@@ -1,6 +1,6 @@
 import type { ResolvedProps } from "./resolvePropTypes.js";
 import type { ReactNode } from "react";
-import type { z } from "zod";
+import type { z } from "zod/v4";
 
 import type {
   A2UIAction,
@@ -64,8 +64,8 @@ export type A2UIReadonlyTheme<Value> = Value extends object
   ? { readonly [Key in keyof Value]: A2UIReadonlyTheme<Value[Key]> }
   : Value;
 
-type CatalogTheme<Schema extends z.AnyZodObject | undefined> =
-  Schema extends z.AnyZodObject ? z.output<Schema> : Record<string, unknown>;
+type CatalogTheme<Schema extends z.ZodObject | undefined> =
+  Schema extends z.ZodObject ? z.output<Schema> : Record<string, unknown>;
 
 export interface A2UIPresenterProps<
   Props extends object,
@@ -91,7 +91,7 @@ export type A2UIPresenter<
 > = (props: A2UIPresenterProps<Props, Theme>) => ReactNode;
 
 export interface A2UIComponentDefinition<
-  Schema extends z.AnyZodObject = z.AnyZodObject,
+  Schema extends z.ZodObject = z.ZodObject,
   Theme extends object = Record<string, unknown>,
 > {
   readonly schema: Schema;
@@ -112,7 +112,7 @@ export interface A2UIFunctionReturnMap {
 }
 
 export interface A2UIFunctionDefinition<
-  Args extends z.AnyZodObject = z.AnyZodObject,
+  Args extends z.ZodObject = z.ZodObject,
   ReturnKind extends A2UIFunctionReturnKind = A2UIFunctionReturnKind,
 > {
   readonly name: string;
@@ -122,7 +122,7 @@ export interface A2UIFunctionDefinition<
   readonly description?: string;
 }
 
-export type A2UIComponentSchemas = Readonly<Record<string, z.AnyZodObject>>;
+export type A2UIComponentSchemas = Readonly<Record<string, z.ZodObject>>;
 
 export type A2UIComponentDefinitions<
   Schemas extends A2UIComponentSchemas = A2UIComponentSchemas,
@@ -138,7 +138,7 @@ export interface A2UICatalog<
   Schemas extends A2UIComponentSchemas = A2UIComponentSchemas,
   Functions extends readonly A2UIFunctionDefinition[] =
     readonly A2UIFunctionDefinition[],
-  ThemeSchema extends z.AnyZodObject | undefined = undefined,
+  ThemeSchema extends z.ZodObject | undefined = undefined,
 > {
   readonly id: string;
   readonly themeSchema?: ThemeSchema;
@@ -152,7 +152,7 @@ export interface A2UICatalog<
 export interface A2UICatalogDefinition<
   Schemas extends A2UIComponentSchemas,
   Functions extends readonly A2UIFunctionDefinition[],
-  ThemeSchema extends z.AnyZodObject | undefined = undefined,
+  ThemeSchema extends z.ZodObject | undefined = undefined,
 > {
   readonly id: string;
   readonly themeSchema?: ThemeSchema;

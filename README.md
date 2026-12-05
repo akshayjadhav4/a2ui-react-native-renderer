@@ -24,11 +24,14 @@ Already building? Jump to [features](#features-and-guides),
 ## Install
 
 ```sh
-npm install a2ui-react-native-renderer 'zod@^3.25'
+npm install a2ui-react-native-renderer 'zod@^4.6.6'
 ```
 
-Requires React ≥18.2, React Native ≥0.76 (including Expo), and Zod ≥3.25 <4.
+Requires React ≥18.2, React Native ≥0.76 (including Expo), and Zod ≥4.6.6 <5.
 React and React Native come from your app. Repository development requires Node.js ≥20.
+For bare React Native apps, follow the
+[Zod 4 Babel setup](./docs/migration.md#bare-react-native-babel-setup).
+The Expo Babel preset already includes this transform.
 
 ## Quick start
 

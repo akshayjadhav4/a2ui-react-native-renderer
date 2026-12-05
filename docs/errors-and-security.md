@@ -5,6 +5,16 @@ component property, binding, URL, and action context as untrusted input.
 
 ## Validation Boundary
 
+Use Zod 4.6.6 or newer (below 5) when defining catalogs for any supported
+protocol. The engine rejects Zod 3 catalog, function-argument, and theme schemas
+at construction. Patched Zod rejects oversized constrained collections before
+parsing their elements. The raw component-array length is checked against
+`maxComponentsPerSurface` before wire validation; rejected updates leave accepted
+state unchanged. Transport response-size limits remain the host's responsibility.
+Declare upper bounds on app-owned collection schemas, including function
+arguments. Zod can short-circuit a declared maximum; it cannot infer a safe size
+for an unconstrained array from the component count limit.
+
 Before publishing a surface update, the engine checks:
 
 - the selected protocol's message shape and operation (1.0 by default, or

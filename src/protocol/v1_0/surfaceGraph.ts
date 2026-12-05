@@ -1,4 +1,3 @@
-import type { z } from "zod";
 import type { A2UIExtensionMetadata } from "../../catalog/types.js";
 import type {
   A2UIRenderingCatalog,
@@ -129,10 +128,7 @@ export function createSurfaceGraphValidator(
       const legacyAccessibility =
         Object.hasOwn(component, "accessibility") &&
         definition !== undefined &&
-        !Object.hasOwn(
-          definition.schema.shape as z.ZodRawShape,
-          "accessibility",
-        );
+        !Object.hasOwn(definition.schema.shape, "accessibility");
       const attributes = component["@accessibility"];
       let accessibility: AccessibilityExpressions | undefined;
       if (attributes !== undefined || legacyAccessibility) {

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 import type { A2UIExtensionMetadata } from "../../catalog/types.js";
 import { cloneJson, isJsonObject } from "./json.js";
 
@@ -28,7 +28,7 @@ export const MetadataSchema = z
       );
     } catch {
       context.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: "custom",
         path: ["extensions"],
         message: "A2UI extensions must contain JSON values",
       });

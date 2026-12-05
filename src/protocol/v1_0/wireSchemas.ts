@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 import { ChecksSchema } from "./checks.js";
 import { AccessibilitySchema } from "./accessibility.js";
 import { isJsonObject } from "./json.js";
@@ -33,7 +33,7 @@ const ComponentSchema = z
     "@accessibility": AccessibilitySchema.optional(),
     "@metadata": MetadataSchema.optional(),
   })
-  .passthrough();
+  .loose();
 
 const ComponentsSchema = z.array(ComponentSchema).min(1);
 

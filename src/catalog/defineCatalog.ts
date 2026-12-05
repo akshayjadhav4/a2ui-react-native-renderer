@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 
 import { defineA2UIComponent } from "./defineComponent.js";
 import { defineA2UIFunction } from "./defineFunction.js";
@@ -13,7 +13,7 @@ import type {
 export function defineA2UICatalog<
   const Schemas extends A2UIComponentSchemas,
   const Functions extends readonly A2UIFunctionDefinition[] = readonly [],
-  const ThemeSchema extends z.AnyZodObject | undefined = undefined,
+  const ThemeSchema extends z.ZodObject | undefined = undefined,
 >(
   definition: A2UICatalogDefinition<Schemas, Functions, ThemeSchema>,
 ): A2UICatalog<Schemas, Functions, ThemeSchema> {
@@ -56,10 +56,7 @@ export function defineA2UICatalog<
   });
 }
 
-function normalizeComponent<
-  Schema extends z.AnyZodObject,
-  Theme extends object,
->(
+function normalizeComponent<Schema extends z.ZodObject, Theme extends object>(
   definition: A2UIComponentDefinition<Schema, Theme>,
 ): A2UIComponentDefinition<Schema, Theme> {
   return defineA2UIComponent(definition);

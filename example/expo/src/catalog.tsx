@@ -20,7 +20,7 @@ const { ThemeSchema, ColumnSchema, TextSchema, InputSchema, ButtonSchema } =
     A2UIDynamicStringSchema,
   });
 
-type PresenterProps<Schema extends z.AnyZodObject> = A2UIPresenterProps<
+type PresenterProps<Schema extends z.ZodObject> = A2UIPresenterProps<
   A2UIResolvedProps<z.output<Schema>>,
   z.output<typeof ThemeSchema>
 >;

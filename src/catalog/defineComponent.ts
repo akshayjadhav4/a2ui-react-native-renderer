@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 
 import type { A2UIComponentDefinition } from "./types.js";
 import {
@@ -7,7 +7,7 @@ import {
 } from "./schemaBehavior.js";
 
 export function defineA2UIComponent<
-  const Schema extends z.AnyZodObject,
+  const Schema extends z.ZodObject,
   Theme extends object = Record<string, unknown>,
 >(
   definition: A2UIComponentDefinition<Schema, Theme>,
@@ -19,7 +19,7 @@ export function defineA2UIComponent<
 }
 
 export function validateA2UIComponentDefinition(definition: {
-  readonly schema: z.AnyZodObject;
+  readonly schema: z.ZodObject;
   readonly presenter: unknown;
   readonly description?: string;
 }): void {

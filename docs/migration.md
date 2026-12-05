@@ -8,6 +8,62 @@ from `a2ui-react-native-renderer` to `a2ui-react-native-renderer/v0_9`. Use
 `a2ui-react-native-renderer/v0_9/testing` for the legacy test harness.
 Both older wire versions continue to use the shared legacy implementation.
 
+### Upgrade catalog schemas to Zod 4
+
+npm 2.0 requires **Zod ≥4.6.6 <5** for every protocol entry, including `/v0_9`.
+Install `zod@^4.6.6` and rebuild your app's catalogs with Zod 4. Ordinary app
+imports remain `import { z } from "zod"`. Zod 3 schemas, including schemas from
+`zod/v3`, are rejected during engine construction even when catalog helpers
+are bypassed. Existing wire payloads do not need a change for this dependency
+migration.
+
+This requirement addresses
+[GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5):
+constrained collections must fail their upper size bound before parsing elements.
+Do not override a third-party library's Zod 3 dependency to Zod 4 without testing
+that library's schema APIs.
+
+Common authoring updates:
+
+```ts
+// Zod 3: z.record(z.unknown())
+const context = z.record(z.string(), z.unknown());
+// Zod 3: z.AnyZodObject
+type ComponentSchema = z.ZodObject;
+```
+
+Zod 4 integers are limited to JavaScript's safe-integer range; catalog export
+preserves those bounds. Unknown-valued object properties are required unless
+marked `.optional()`. Defaults and error formats also changed; review the
+[Zod migration guide](https://zod.dev/v4/changelog) for custom schemas. The
+exporter retains its supported wire-schema subset and rejects refinements,
+transforms, and unsupported formats with a named path.
+
+#### Bare React Native Babel setup
+
+Zod 4's ESM build uses `export * as` syntax. Our bare React Native 0.86 consumer
+requires Babel's namespace-export transform; the Expo preset already supplies it.
+For bare apps whose preset does not handle this syntax, install the plugin:
+
+```sh
+npm install --save-dev @babel/plugin-transform-export-namespace-from
+```
+
+Add it to your existing `babel.config.js` plugin list, keeping any other plugins:
+
+```js
+module.exports = {
+  presets: ["module:@react-native/babel-preset"],
+  plugins: ["@babel/plugin-transform-export-namespace-from"],
+};
+```
+
+Restart Metro with a cleared cache after changing Babel configuration. This is
+app build tooling, not a renderer runtime dependency. See the
+[Babel plugin documentation](https://babeljs.io/docs/babel-plugin-transform-export-namespace-from).
+
+### Select the A2UI wire protocol
+
 To adopt protocol 1.0, import from the root or `/v1` and update the agent and
 catalog together. The public entry selects the protocol API for that connection.
 
@@ -224,7 +280,8 @@ Apache-2.0. Preparing this candidate does not publish it.
 - `A2UIResolvedProps` now models optional binding setters, missing values, and
   nested resolved properties. A TypeScript consumer may need to guard `setX`
   calls and handle `undefined` values.
-- Zod 3.25 is a peer contract; Zod 4 schemas are not supported.
+- npm 1.0 used Zod 3.25 as its peer contract. For npm 2.0, follow the Zod 4
+  upgrade instructions above.
 - React Native Web is not a guaranteed initial target.
 - There is no native module, so both React Native architectures can consume the
   JavaScript package when peer versions are satisfied.

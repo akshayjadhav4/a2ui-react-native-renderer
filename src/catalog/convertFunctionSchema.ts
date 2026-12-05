@@ -1,8 +1,9 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 
 import type { A2UIFunctionDefinition } from "./types.js";
 import {
   convertCatalogSchema,
+  assertCatalogObjectSchema,
   isRequiredCatalogProperty,
 } from "./convertCatalogSchema.js";
 
@@ -22,11 +23,9 @@ export function convertFunctionSchema(
   definition: A2UIFunctionDefinition,
 ): Record<string, unknown> {
   const path = `functions.${definition.name}`;
-  if (!(definition.args._def.catchall instanceof z.ZodNever)) {
-    throw new TypeError(`Unsupported catalog schema at ${path}.args.catchall`);
-  }
+  assertCatalogObjectSchema(definition.args, `${path}.args`);
 
-  const shape = definition.args.shape as Record<string, z.ZodTypeAny>;
+  const shape = definition.args.shape as Record<string, z.ZodType>;
   const properties = Object.fromEntries(
     Object.entries(shape).map(([name, schema]) => {
       const argumentPath = `${path}.args.${name}`;
@@ -62,7 +61,7 @@ export function convertFunctionSchema(
         type: "object",
         properties,
         ...(required.length === 0 ? {} : { required }),
-        ...(definition.args._def.unknownKeys === "strict"
+        ...(definition.args._zod.def.catchall instanceof z.ZodNever
           ? { additionalProperties: false }
           : {}),
       },
@@ -78,40 +77,37 @@ export function convertFunctionSchema(
   };
 }
 
-function acceptsNullLiteral(schema: z.ZodTypeAny): boolean {
+function acceptsNullLiteral(schema: z.ZodType): boolean {
   if (schema instanceof z.ZodNullable || schema instanceof z.ZodNull) {
     return true;
   }
   if (schema instanceof z.ZodOptional) {
-    return acceptsNullLiteral(schema.unwrap() as z.ZodTypeAny);
+    return acceptsNullLiteral(schema.unwrap() as z.ZodType);
   }
   if (schema instanceof z.ZodDefault) {
-    return acceptsNullLiteral(schema.removeDefault() as z.ZodTypeAny);
+    return acceptsNullLiteral(schema.unwrap() as z.ZodType);
   }
-  if (schema instanceof z.ZodLiteral) return schema.value === null;
+  if (schema instanceof z.ZodLiteral) return schema.values.has(null);
   if (schema instanceof z.ZodUnion) {
-    return (schema.options as readonly z.ZodTypeAny[]).some(acceptsNullLiteral);
+    return (schema.options as readonly z.ZodType[]).some(acceptsNullLiteral);
   }
   return false;
 }
 
-function overlapsResolverShape(schema: z.ZodTypeAny): boolean {
+function overlapsResolverShape(schema: z.ZodType): boolean {
   if (
     schema instanceof z.ZodOptional ||
     schema instanceof z.ZodNullable ||
     schema instanceof z.ZodDefault
   ) {
-    const inner: unknown =
-      schema instanceof z.ZodDefault ? schema.removeDefault() : schema.unwrap();
-    return overlapsResolverShape(inner as z.ZodTypeAny);
+    const inner: unknown = schema.unwrap();
+    return overlapsResolverShape(inner as z.ZodType);
   }
   if (schema instanceof z.ZodUnion) {
-    return (schema.options as readonly z.ZodTypeAny[]).some(
-      overlapsResolverShape,
-    );
+    return (schema.options as readonly z.ZodType[]).some(overlapsResolverShape);
   }
   if (schema instanceof z.ZodObject) {
-    const shape = schema.shape as Record<string, z.ZodTypeAny>;
+    const shape = schema.shape as Record<string, z.ZodType>;
     return Object.hasOwn(shape, "path") || Object.hasOwn(shape, "call");
   }
   return false;

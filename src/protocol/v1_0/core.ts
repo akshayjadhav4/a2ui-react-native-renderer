@@ -1,4 +1,6 @@
 import { createEngineSnapshot } from "../../engine/snapshot.js";
+import { validateCatalogSchemas } from "../../catalog/validateSchemas.js";
+import { validateWireComponentCount } from "../../validation/componentCount.js";
 import { cloneJson } from "./json.js";
 import {
   A2UI_ENGINE_INTERNALS,
@@ -63,7 +65,13 @@ import {
 import type { Engine, EngineOptions, RendererMessage } from "./types.js";
 export type { EngineOptions, RendererMessage } from "./types.js";
 
+const COMPONENT_LIST_MESSAGES = {
+  versions: ["1.0"],
+  operations: ["updateComponents", "createSurface"],
+} as const;
+
 export function createA2UIEngine(options: EngineOptions): Engine {
+  validateCatalogSchemas(options.catalogs);
   const limits = resolveA2UIResourceLimits(options.limits);
   const functionTimeoutMs = options.functionTimeoutMs ?? 30_000;
   if (
@@ -541,6 +549,15 @@ export function createA2UIEngine(options: EngineOptions): Engine {
 
   function applyMessage(input: unknown): void {
     if (disposed) return;
+    const error = validateWireComponentCount(
+      input,
+      limits.maxComponentsPerSurface,
+      COMPONENT_LIST_MESSAGES,
+    );
+    if (error !== undefined) {
+      reportError(error);
+      return;
+    }
     const parsed = AgentMessageSchema.safeParse(input);
     if (!parsed.success) {
       const wrongVersion =

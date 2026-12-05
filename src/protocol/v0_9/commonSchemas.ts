@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 
 import { markA2UISchema } from "../schemaMarker.js";
 
@@ -13,7 +13,7 @@ export const FunctionCallSchema = markA2UISchema(
   z
     .object({
       call: z.string(),
-      args: z.record(z.unknown()).optional(),
+      args: z.record(z.string(), z.unknown()).optional(),
       returnType: z
         .enum(["string", "number", "boolean", "array", "object", "any", "void"])
         .optional(),
@@ -97,7 +97,7 @@ export const ActionSchema = markA2UISchema(
           event: z
             .object({
               name: z.string(),
-              context: z.record(DynamicValueSchema).optional(),
+              context: z.record(z.string(), DynamicValueSchema).optional(),
             })
             .strict(),
         })
