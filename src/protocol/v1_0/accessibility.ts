@@ -7,6 +7,8 @@ import {
   validateDynamicValue,
 } from "./bindings.js";
 import { cloneJson } from "./json.js";
+import { coerceDynamicBoolean } from "./boolean.js";
+import { A2UIPendingFunctionCall } from "../../errors/functionInvocation.js";
 
 export const AccessibilitySchema = z
   .object({
@@ -37,12 +39,14 @@ export function prepareAccessibility(
 export function resolveAccessibility(
   attributes: AccessibilityExpressions,
   resolve: (expression: unknown) => unknown,
+  onPending: (start: () => Promise<void>) => void,
 ): A2UIAccessibility {
   function evaluate(expression: unknown): unknown {
     if (expression === undefined) return undefined;
     try {
       return resolve(expression);
-    } catch {
+    } catch (cause) {
+      if (cause instanceof A2UIPendingFunctionCall) onPending(cause.start);
       // Keep the component and its other accessibility attributes available.
       return undefined;
     }
@@ -54,20 +58,6 @@ export function resolveAccessibility(
     ...(typeof label === "string" ? { label } : {}),
     ...(typeof description === "string" ? { description } : {}),
     live: attributes.live ?? "off",
-    hidden: resolveHidden(evaluate(attributes.hidden)),
+    hidden: coerceDynamicBoolean(evaluate(attributes.hidden)),
   });
-}
-
-function resolveHidden(value: unknown): boolean {
-  if (typeof value === "boolean") return value;
-  if (typeof value === "string") return value.toLowerCase() === "true";
-  if (typeof value === "number") return value !== 0;
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.hasOwn(value, "valid") &&
-    "valid" in value &&
-    value.valid === true
-  );
 }

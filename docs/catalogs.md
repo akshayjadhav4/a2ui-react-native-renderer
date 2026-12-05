@@ -150,6 +150,11 @@ for polite updates. Skip announcements while the element or its container is hid
 [React Native accessibility props](https://reactnative.dev/docs/accessibility)
 · [AccessibilityInfo](https://reactnative.dev/docs/accessibilityinfo#announceforaccessibilitywithoptions)
 
+Accessibility expressions can call a declared agent function without a local
+implementation. While its reply is pending, presenters can use their visible
+text fallback; other resolved attributes remain available. The renderer updates
+the metadata when the current request completes and ignores retired replies.
+
 ### Reactive Updates
 
 - The renderer automatically preserves healthy presenters when their component,
@@ -213,6 +218,13 @@ field.
 Relative paths resolve against the current template scope. This allows one
 template component to read and write each repeated item without losing its
 absolute pointer context.
+
+In 1.0, `A2UIDynamicBooleanSchema` coerces resolved values using the protocol
+rules: validation results use `valid`, case-insensitive `"true"` becomes `true`,
+and nonzero numbers become `true`. Missing bound values, `null`, other strings,
+and other objects or arrays become `false`. The same rules apply to dynamic
+boolean function arguments and accessibility `hidden`. Setter writes still
+require booleans. Protocols 0.9 and 0.9.1 retain their strict bound-value checks.
 
 ## Children And Templates
 

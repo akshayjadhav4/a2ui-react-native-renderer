@@ -107,7 +107,7 @@ const identifier = /^[\p{XID_Start}_]\p{XID_Continue}*$/u;
 export function defineA2UIComponent<const Schema extends z.ZodObject>(
   definition: A2UIComponentDefinition<Schema>,
 ): A2UIComponentDefinition<Schema> {
-  validateA2UIComponentDefinition(definition);
+  validateA2UIComponentDefinition(definition, "1.0");
   for (const rule of [definition.allowedParents, definition.allowedChildren]) {
     if (
       rule !== undefined &&

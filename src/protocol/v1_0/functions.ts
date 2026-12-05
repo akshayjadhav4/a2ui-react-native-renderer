@@ -1,6 +1,11 @@
 import { z } from "zod/v4";
 import { A2UIFunctionInvocationError } from "../../errors/functionInvocation.js";
 import { cloneJson } from "./json.js";
+import { inspectA2UISchemaBehavior } from "../../catalog/schemaBehavior.js";
+import {
+  coerceDynamicBooleanValues,
+  validateDynamicBooleanPayload,
+} from "./boolean.js";
 
 const Identifier = /^[\p{XID_Start}_]\p{XID_Continue}*$/u;
 const ReturnType = z.enum([
@@ -141,6 +146,15 @@ export function resolveFunctionArgs(
   call: FunctionCall,
   resolveArgument: (argument: unknown) => unknown,
 ): Record<string, unknown> {
+  try {
+    validateDynamicBooleanPayload(call.args ?? {}, definition.args);
+  } catch (cause) {
+    throw new InvalidFunctionCallError(
+      definition.name,
+      "Invalid A2UI function arguments",
+      cause,
+    );
+  }
   const args = Object.fromEntries(
     Object.entries(call.args ?? {}).map(([key, value]) => [
       key,
@@ -148,7 +162,12 @@ export function resolveFunctionArgs(
     ]),
   );
   try {
-    const parsed: Record<string, unknown> = definition.args.parse(args);
+    const parsed: Record<string, unknown> = definition.args.parse(
+      coerceDynamicBooleanValues(
+        args,
+        inspectA2UISchemaBehavior(definition.args, "1.0"),
+      ),
+    );
     return parsed;
   } catch (cause) {
     throw new InvalidFunctionCallError(

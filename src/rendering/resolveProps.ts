@@ -8,6 +8,7 @@ import {
 import {
   inspectA2UISchemaBehavior,
   type A2UISchemaBehavior,
+  type A2UISchemaProtocol,
 } from "../catalog/schemaBehavior.js";
 
 export interface A2UIDataWrite {
@@ -24,6 +25,7 @@ export type A2UISetterFactory = (
 ) => (value: unknown) => void;
 
 export interface A2UIPropBindingRules {
+  readonly schemaProtocol?: A2UISchemaProtocol;
   readonly readBindingPath: (value: unknown) => string | undefined;
   readonly resolveDynamicValue: (
     value: unknown,
@@ -57,7 +59,7 @@ export function resolvePresenterProps(
     "collectionIndex" | "onTemplateChild"
   >,
 ): Readonly<Record<string, unknown>> {
-  const behavior = inspectA2UISchemaBehavior(schema);
+  const behavior = inspectA2UISchemaBehavior(schema, bindings.schemaProtocol);
   if (behavior.type !== "OBJECT") {
     return Object.freeze({ ...rawProps });
   }

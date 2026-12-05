@@ -29,6 +29,12 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A2UI 1.0 dynamic booleans apply protocol coercion to resolved component values
+  and function arguments.
+- Agent-backed accessibility expressions now request and apply results while
+  keeping controls mounted and ignoring retired replies.
+- Custom 1.0 binding unions and ordinary `checks` properties resolve values and
+  generate typed setters without changing 0.9 / 0.9.1 behavior.
 - Oversized constrained catalog collections reject before parsing elements,
   using patched Zod 4. Oversized component lists are rejected before wire
   validation using the existing component limit, including inline 1.0 creation.

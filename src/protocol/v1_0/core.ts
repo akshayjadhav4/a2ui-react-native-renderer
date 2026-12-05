@@ -370,6 +370,18 @@ export function createA2UIEngine(options: EngineOptions): Engine {
     notify(surfaceId);
   }
 
+  function createBindingInvoker(
+    surface: A2UIRenderingSurface,
+    component: A2UIRenderingComponent,
+    scopePath: string,
+  ) {
+    return createInvoker(
+      surface.catalogId,
+      "binding",
+      agentFunctions.createInvoker(surface, component, scopePath, "binding"),
+    );
+  }
+
   const internals: A2UIEngineInternals = {
     readBindingPath,
     tracksCollectionIndices: true,
@@ -379,34 +391,29 @@ export function createA2UIEngine(options: EngineOptions): Engine {
     ): string | undefined => component?.catalogId,
     getBindingRules: (_catalogId, surface, component) =>
       createBindingRules((scopePath) =>
-        createInvoker(
-          surface.catalogId,
-          "binding",
-          agentFunctions.createInvoker(
-            surface,
-            component,
-            scopePath,
-            "binding",
-          ),
-        ),
+        createBindingInvoker(surface, component, scopePath),
       ),
     resolveAccessibility(
       surface,
       component,
       scopePath,
       collectionIndex,
+      onPending,
     ): A2UIAccessibility | undefined {
       const attributes = (component as SurfaceComponent).accessibility;
       if (attributes === undefined) return undefined;
-      const invoke = createInvoker(surface.catalogId, "binding");
-      return resolveAccessibility(attributes, (expression) =>
-        resolveExpression(
-          expression,
-          surface.dataModel,
-          scopePath,
-          collectionIndex,
-          invoke,
-        ),
+      const invoke = createBindingInvoker(surface, component, scopePath);
+      return resolveAccessibility(
+        attributes,
+        (expression) =>
+          resolveExpression(
+            expression,
+            surface.dataModel,
+            scopePath,
+            collectionIndex,
+            invoke,
+          ),
+        onPending,
       );
     },
     resolveValidation(
@@ -418,11 +425,7 @@ export function createA2UIEngine(options: EngineOptions): Engine {
     ): A2UIValidationState | undefined {
       const checks = (component as SurfaceComponent).checks;
       if (checks === undefined) return undefined;
-      const invoke = createInvoker(
-        surface.catalogId,
-        "binding",
-        agentFunctions.createInvoker(surface, component, scopePath, "binding"),
-      );
+      const invoke = createBindingInvoker(surface, component, scopePath);
       return resolveChecks(
         checks,
         (condition) =>

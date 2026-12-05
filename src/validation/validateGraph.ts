@@ -1,6 +1,7 @@
 import {
   inspectA2UISchemaBehavior,
   type A2UISchemaBehavior,
+  type A2UISchemaProtocol,
 } from "../catalog/schemaBehavior.js";
 
 import type { A2UIRegisteredCatalog } from "../engine/types.js";
@@ -23,6 +24,7 @@ export type A2UIComponentGraph<
 > = Readonly<Record<string, Component>>;
 
 interface GraphUpdateInput<Component extends ValidatedComponent> {
+  readonly schemaProtocol?: A2UISchemaProtocol;
   readonly surfaceId: string;
   readonly current: A2UIComponentGraph<Component>;
   readonly limits: A2UIResourceLimits;
@@ -85,6 +87,7 @@ interface CatalogGraphUpdateInput<
 }
 
 export function validateGraphUpdate<Metadata extends object>({
+  schemaProtocol = "0.9",
   surfaceId,
   catalogId,
   getCatalog,
@@ -227,7 +230,7 @@ export function validateGraphUpdate<Metadata extends object>({
     try {
       collectBehaviorReferences(
         component.props,
-        inspectA2UISchemaBehavior(definition.schema),
+        inspectA2UISchemaBehavior(definition.schema, schemaProtocol),
         references,
         validateExpressions,
       );

@@ -61,7 +61,7 @@ interface ResolvedPresenter {
   readonly presenter: A2UIPresenter<Record<string, unknown>>;
   readonly props: Record<string, unknown>;
   readonly validation?: A2UIValidationState;
-  readonly pendingChecks?: readonly (() => Promise<void>)[];
+  readonly pendingFunctions?: readonly (() => Promise<void>)[];
   readonly accessibility?: A2UIAccessibility;
   readonly templateIndices?: ReadonlyMap<string, ReadonlyMap<string, number>>;
 }
@@ -233,7 +233,7 @@ export function A2UIComponentNode({
   useEffect(() => {
     if (resolution === null) return;
     if (resolution.success) {
-      for (const start of resolution.value.pendingChecks ?? []) void start();
+      for (const start of resolution.value.pendingFunctions ?? []) void start();
     } else if ("pending" in resolution) {
       void resolution.pending.start();
     } else {
@@ -463,21 +463,23 @@ function resolvePresenter(
             },
           },
     );
+    const pendingFunctions: (() => Promise<void>)[] = [];
+    const onPending = (start: () => Promise<void>): void => {
+      pendingFunctions.push(start);
+    };
     const accessibility = internals.resolveAccessibility?.(
       surface,
       component,
       scopePath,
       collectionIndex,
+      onPending,
     );
-    const pendingChecks: (() => Promise<void>)[] = [];
     const validation = internals.resolveValidation?.(
       surface,
       component,
       scopePath,
       collectionIndex,
-      (start) => {
-        pendingChecks.push(start);
-      },
+      onPending,
     );
     return {
       success: true,
@@ -487,7 +489,7 @@ function resolvePresenter(
         >,
         props,
         ...(validation === undefined ? {} : { validation }),
-        ...(pendingChecks.length === 0 ? {} : { pendingChecks }),
+        ...(pendingFunctions.length === 0 ? {} : { pendingFunctions }),
         ...(accessibility === undefined ? {} : { accessibility }),
         ...(templateIndices?.size ? { templateIndices } : {}),
       },

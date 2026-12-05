@@ -3,6 +3,7 @@ import { z } from "zod";
 import {
   A2UIActionSchema,
   A2UIChildListSchema,
+  A2UIDataBindingSchema,
   A2UIDynamicBooleanSchema,
   A2UIDynamicStringSchema,
   A2UIProvider,
@@ -66,6 +67,26 @@ const catalog = defineA2UICatalog({
       presenter: ({ props }) => {
         props.setValue?.(true);
         return <Text>{String(props.value)}</Text>;
+      },
+    },
+    Status: {
+      schema: z.object({
+        tone: z.union([z.enum(["normal", "muted"]), A2UIDataBindingSchema]),
+        checks: A2UIDynamicStringSchema,
+      }),
+      presenter: ({ props }) => {
+        const tone: "normal" | "muted" | undefined = props.tone;
+        const checks: string | undefined = props.checks;
+        props.setTone?.("normal");
+        props.setChecks?.("Ready");
+        // @ts-expect-error The custom union setter retains its enum constraint.
+        props.setTone?.("other");
+        return (
+          <Text>
+            {tone}
+            {checks}
+          </Text>
+        );
       },
     },
   },

@@ -4,6 +4,7 @@ import type { A2UIComponentDefinition } from "./types.js";
 import {
   inspectA2UISchemaBehavior,
   type A2UISchemaBehavior,
+  type A2UISchemaProtocol,
 } from "./schemaBehavior.js";
 
 export function defineA2UIComponent<
@@ -18,11 +19,14 @@ export function defineA2UIComponent<
     : Object.freeze({ ...definition });
 }
 
-export function validateA2UIComponentDefinition(definition: {
-  readonly schema: z.ZodObject;
-  readonly presenter: unknown;
-  readonly description?: string;
-}): void {
+export function validateA2UIComponentDefinition(
+  definition: {
+    readonly schema: z.ZodObject;
+    readonly presenter: unknown;
+    readonly description?: string;
+  },
+  protocol: A2UISchemaProtocol = "0.9",
+): void {
   if (!(definition.schema instanceof z.ZodObject)) {
     throw new TypeError("A2UI component schema must be a Zod object schema");
   }
@@ -35,7 +39,9 @@ export function validateA2UIComponentDefinition(definition: {
     throw new TypeError("A2UI component description must not be empty");
   }
 
-  rejectSetterCollisions(inspectA2UISchemaBehavior(definition.schema));
+  rejectSetterCollisions(
+    inspectA2UISchemaBehavior(definition.schema, protocol),
+  );
 }
 
 function rejectSetterCollisions(behavior: A2UISchemaBehavior): void {

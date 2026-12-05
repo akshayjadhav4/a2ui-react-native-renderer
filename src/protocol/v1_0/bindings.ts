@@ -6,6 +6,7 @@ import {
 } from "../../catalog/schemaBehavior.js";
 import { markA2UISchema } from "../schemaMarker.js";
 import { readDataPointer, resolveBindingPath } from "../dataPointer.js";
+import { coerceDynamicBoolean } from "./boolean.js";
 import {
   A2UIAgentFunctionError,
   A2UIFunctionInvocationError,
@@ -111,6 +112,7 @@ export function createBindingRules(
   createInvoker: (scopePath: string) => InvokeFunction,
 ): A2UIPropBindingRules {
   return {
+    schemaProtocol: "1.0",
     readBindingPath,
     resolveDynamicValue(
       value: unknown,
@@ -132,6 +134,8 @@ export function createBindingRules(
         if (cause instanceof A2UIAgentFunctionError) return null;
         throw cause;
       }
+      if (behavior.kind === "boolean")
+        resolved = coerceDynamicBoolean(resolved);
       if (
         resolved !== undefined &&
         !matchesA2UIDynamicKind(resolved, behavior)

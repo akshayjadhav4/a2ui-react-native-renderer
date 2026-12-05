@@ -1,5 +1,7 @@
 import { z } from "zod/v4";
 
+export type A2UISchemaProtocol = "0.9" | "1.0";
+
 export type A2UISchemaBehavior =
   | {
       readonly type:
@@ -52,12 +54,17 @@ export function matchesA2UIDynamicKind(
 
 export function inspectA2UISchemaBehavior(
   schema: z.ZodType,
+  protocol: A2UISchemaProtocol = "0.9",
 ): A2UISchemaBehavior {
-  return inspect(schema);
+  return inspect(schema, protocol);
 }
 
-function inspect(schema: z.ZodType, key?: string): A2UISchemaBehavior {
-  if (key === "checks") {
+function inspect(
+  schema: z.ZodType,
+  protocol: A2UISchemaProtocol,
+  key?: string,
+): A2UISchemaBehavior {
+  if (protocol === "0.9" && key === "checks") {
     return { type: "CHECKABLE" };
   }
 
@@ -82,19 +89,22 @@ function inspect(schema: z.ZodType, key?: string): A2UISchemaBehavior {
 
   if (current instanceof z.ZodUnion) {
     const options = current.options as unknown as readonly z.ZodType[];
+    const bindingKey = protocol === "1.0" ? "@path" : "path";
+    const callKey = protocol === "1.0" ? "@call" : "call";
     if (options.some((option) => hasFields(option, "event"))) {
       return { type: "ACTION" };
     }
     if (options.some((option) => hasFields(option, "componentId", "path"))) {
       return { type: "STRUCTURAL" };
     }
-    if (options.some((option) => hasFields(option, "path"))) {
+    if (options.some((option) => hasFields(option, bindingKey))) {
       const literalSchemas = options.filter(
-        (option) => !hasFields(option, "path") && !hasFields(option, "call"),
+        (option) =>
+          !hasFields(option, bindingKey) && !hasFields(option, callKey),
       );
       return {
         type: "DYNAMIC",
-        kind: inferredDynamicKind(options),
+        kind: inferredDynamicKind(literalSchemas),
         allowsNull: schema.safeParse(null).success,
         literalSchemas,
       };
@@ -105,7 +115,7 @@ function inspect(schema: z.ZodType, key?: string): A2UISchemaBehavior {
     const element: unknown = current.element;
     return {
       type: "ARRAY",
-      element: inspect(element as z.ZodType),
+      element: inspect(element as z.ZodType, protocol),
     };
   }
 
@@ -115,7 +125,7 @@ function inspect(schema: z.ZodType, key?: string): A2UISchemaBehavior {
       shape: Object.fromEntries(
         Object.entries(
           current.shape as Readonly<Record<string, z.ZodType>>,
-        ).map(([name, child]) => [name, inspect(child, name)]),
+        ).map(([name, child]) => [name, inspect(child, protocol, name)]),
       ),
     };
   }
@@ -134,10 +144,6 @@ function taggedDynamicKind(tag: string): A2UIDynamicKind {
 function inferredDynamicKind(options: readonly z.ZodType[]): A2UIDynamicKind {
   const literalKinds = new Set<A2UIDynamicKind>();
   for (const option of options) {
-    if (hasFields(option, "path") || hasFields(option, "call")) {
-      continue;
-    }
-
     literalKinds.add(literalSchemaKind(option));
   }
 

@@ -63,7 +63,8 @@ export interface A2UIEngineInternals {
     surface: A2UIRenderingSurface,
     component: A2UIRenderingComponent,
     scopePath: string,
-    collectionIndex?: number,
+    collectionIndex: number | undefined,
+    onPending: (start: () => Promise<void>) => void,
   ): A2UIAccessibility | undefined;
   getCatalog(catalogId: string): A2UIRenderingCatalog | undefined;
   getSurfaceError(surfaceId: string): A2UIRendererError | undefined;

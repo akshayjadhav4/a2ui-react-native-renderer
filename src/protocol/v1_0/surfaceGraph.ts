@@ -192,6 +192,7 @@ export function createSurfaceGraphValidator(
       });
     }
     const validation = validateGraphUpdate({
+      schemaProtocol: "1.0",
       surfaceId,
       ...(catalogId === undefined ? {} : { catalogId }),
       getCatalog: (component) => catalogs.get(component.catalogId),
