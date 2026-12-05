@@ -1,20 +1,26 @@
 import { Text } from "react-native";
 import { useEffect } from "react";
 import { z } from "zod";
-
 import {
-  A2UIProvider,
   A2UIRenderer,
   A2UISurface,
-  createA2UIEngine,
   defineA2UICatalog,
   useA2UIEngine,
   type A2UIMessage,
-  type A2UIUserAction,
-} from "../../src/v0_9.js";
+  type A2UIRendererToAgentMessage,
+} from "a2ui-react-native-renderer";
+import {
+  A2UIRenderer as LegacyRenderer,
+  defineA2UICatalog as defineLegacyCatalog,
+  type A2UIMessage as LegacyMessage,
+} from "a2ui-react-native-renderer/v0_9";
+import {
+  exportA2UICatalogSchema,
+  exportA2UIV1CatalogSchema,
+} from "a2ui-react-native-renderer/catalog-schema";
 
 const catalog = defineA2UICatalog({
-  id: "urn:example:a2ui:catalog:v1",
+  id: "example.com:app",
   components: {
     Text: {
       schema: z.object({ text: z.string() }),
@@ -25,23 +31,11 @@ const catalog = defineA2UICatalog({
 
 const messages: A2UIMessage[] = [
   {
-    version: "v0.9.1",
+    version: "1.0",
     createSurface: {
       surfaceId: "welcome",
       catalogId: catalog.id,
-    },
-  },
-  {
-    version: "v0.9.1",
-    updateComponents: {
-      surfaceId: "welcome",
-      components: [
-        {
-          id: "root",
-          component: "Text",
-          text: "Hello from A2UI",
-        },
-      ],
+      components: [{ id: "root", component: "Text", text: "Hello from A2UI" }],
     },
   },
 ];
@@ -51,69 +45,66 @@ export function AgentUI() {
 }
 
 export function AgentSurface({
-  backendSocket,
+  subscribe,
+  send,
   surfaceId,
 }: {
-  backendSocket: WebSocket;
+  subscribe: (receive: (message: unknown) => void) => () => void;
+  send: (message: A2UIRendererToAgentMessage) => void | Promise<void>;
   surfaceId: string;
 }) {
   const engine = useA2UIEngine({
     catalogs: [catalog],
+    onRendererMessage: send,
     onError: (error) => console.error("A2UI rendering failed", error),
   });
 
-  useEffect(() => {
-    function handleBackendMessage(event: { data?: unknown }) {
-      if (typeof event.data !== "string") return;
-
-      let a2uiMessage: unknown;
-      try {
-        a2uiMessage = JSON.parse(event.data);
-      } catch {
-        console.error("Backend sent invalid JSON");
-        return;
-      }
-      engine.applyMessage(a2uiMessage);
-    }
-
-    backendSocket.addEventListener("message", handleBackendMessage);
-    return () => {
-      backendSocket.removeEventListener("message", handleBackendMessage);
-    };
-  }, [backendSocket, engine]);
+  useEffect(
+    () => subscribe((message) => engine.applyMessage(message)),
+    [engine, subscribe],
+  );
 
   return <A2UISurface engine={engine} surfaceId={surfaceId} />;
 }
 
-function sendActionToAgent(_action: A2UIUserAction): void {}
-function reportRendererError(_error: unknown): void {}
-
-const engine = createA2UIEngine({
-  catalogs: [catalog],
-  onAction: (action: A2UIUserAction) => sendActionToAgent(action),
-  onError: (error) => reportRendererError(error),
+const legacyCatalog = defineLegacyCatalog({
+  id: "example.com:app",
+  components: {
+    Text: {
+      schema: z.object({ text: z.string() }),
+      presenter: ({ props }) => <Text>{props.text}</Text>,
+    },
+  },
 });
 
-export function acceptA2UIMessage(message: A2UIMessage) {
-  engine.applyMessage(message);
+function legacyMessages(version: "v0.9" | "v0.9.1"): LegacyMessage[] {
+  return [
+    {
+      version,
+      createSurface: { surfaceId: "welcome", catalogId: legacyCatalog.id },
+    },
+    {
+      version,
+      updateComponents: {
+        surfaceId: "welcome",
+        components: [
+          { id: "root", component: "Text", text: "Hello from A2UI" },
+        ],
+      },
+    },
+  ];
 }
 
-export function ChatSurface({ surfaceId }: { surfaceId: string }) {
-  return (
-    <A2UIProvider engine={engine}>
-      <A2UISurface surfaceId={surfaceId} />
-    </A2UIProvider>
-  );
+const messages09 = legacyMessages("v0.9");
+const messages091 = legacyMessages("v0.9.1");
+
+export function Legacy09UI() {
+  return <LegacyRenderer catalogs={[legacyCatalog]} messages={messages09} />;
 }
 
-const telemetry = { capture: (_error: unknown): undefined => undefined };
+export function Legacy091UI() {
+  return <LegacyRenderer catalogs={[legacyCatalog]} messages={messages091} />;
+}
 
-void (
-  <A2UIRenderer
-    catalogs={[catalog]}
-    messages={messages}
-    diagnostics="production"
-    onError={(error) => telemetry.capture(error)}
-    renderFallback={() => <Text>Interface unavailable</Text>}
-  />
-);
+void exportA2UIV1CatalogSchema(catalog);
+void exportA2UICatalogSchema(legacyCatalog);

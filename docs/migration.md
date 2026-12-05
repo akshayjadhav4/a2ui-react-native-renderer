@@ -35,9 +35,12 @@ transforms, and unsupported formats with a named path.
 
 #### Bare React Native Babel setup
 
-Zod 4's ESM build uses `export * as` syntax. Our bare React Native 0.86 consumer
-requires Babel's namespace-export transform; the Expo preset already supplies it.
-For bare apps whose preset does not handle this syntax, install the plugin:
+If your bare React Native build reports `Export namespace should be first
+transformed`, add Babel's namespace-export transform. Zod 4 uses this syntax,
+and the plain React Native presets tested here do not transform it by default.
+Expo's Babel preset already handles it and needs no additional plugin.
+
+For the affected bare app, install the plugin:
 
 ```sh
 npm install --save-dev @babel/plugin-transform-export-namespace-from
