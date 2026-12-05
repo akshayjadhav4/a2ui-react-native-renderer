@@ -5,7 +5,7 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [2.0.0] - 2026-12-03
+## [2.0.0] - 2026-12-05
 
 ### Breaking changes
 
