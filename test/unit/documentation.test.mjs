@@ -7,7 +7,7 @@ import ts from "typescript";
 const repositoryRoot = process.cwd();
 
 test("documents every package-root export", () => {
-  const indexPath = path.join(repositoryRoot, "src/index.ts");
+  const indexPath = path.join(repositoryRoot, "src/v1.ts");
   const source = ts.createSourceFile(
     indexPath,
     readFileSync(indexPath, "utf8"),
@@ -36,28 +36,41 @@ test("documents every package-root export", () => {
 test("keeps README documentation links and limitations valid", () => {
   const readme = readFileSync(path.join(repositoryRoot, "README.md"), "utf8");
   const links = Array.from(
-    readme.matchAll(
-      /\]\((\.\/(?:docs\/[^)]+\.md|(?:CHANGELOG|CONTRIBUTING|RELEASING)\.md))\)/g,
-    ),
+    readme.matchAll(/\]\((\.\/[^)]+)\)/g),
     (match) => match[1],
   );
 
   assert.ok(links.length > 0);
   for (const link of links) {
     assert.equal(
-      existsSync(path.resolve(repositoryRoot, link)),
+      existsSync(path.resolve(repositoryRoot, link.split("#")[0])),
       true,
       `Missing README document ${link}`,
     );
   }
 
+  for (const version of ['"1.0"', '"v0.9"', '"v0.9.1"']) {
+    assert.ok(
+      readme.includes(`\`${version}\``),
+      `Missing wire version ${version}`,
+    );
+  }
+  for (const entry of [
+    "a2ui-react-native-renderer/v1",
+    "a2ui-react-native-renderer/v0_9",
+  ]) {
+    assert.ok(readme.includes(entry), `Missing protocol entry ${entry}`);
+  }
   assert.match(
     readme,
-    /`v0\.9` and `v0\.9\.1` accept progressive component updates/,
+    /all three versions support progressive component updates/i,
   );
   assert.match(readme, /renderPending/);
   assert.match(readme, /No Basic Catalog .* is bundled/);
-  assert.match(readme, /No transport, agent, model, chat UI/);
+  assert.match(
+    readme,
+    /Your app supplies the components, styling, transport and agent integration/,
+  );
 });
 
 test("documents the separate catalog schema export workflow", () => {

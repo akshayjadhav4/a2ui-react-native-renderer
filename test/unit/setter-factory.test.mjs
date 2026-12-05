@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
-import { A2UIDynamicStringSchema } from "../../lib/module/index.js";
+import { A2UIDynamicStringSchema } from "../../lib/module/v0_9.js";
 import { resolvePresenterProps } from "../../lib/module/protocol/v0_9/resolveProps.js";
 
 test("private setter factory receives complete nested and relative binding descriptors", () => {

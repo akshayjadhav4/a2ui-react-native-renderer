@@ -10,9 +10,10 @@
   "dependencies": {
     "react": "19.2.3",
     "react-native": "0.86.0",
-    "zod": "3.25.76"
+    "zod": "4.6.7"
   },
   "devDependencies": {
+    "@babel/plugin-transform-export-namespace-from": "7.29.7",
     "@react-native/babel-preset": "0.86.0",
     "@react-native/metro-config": "0.86.0",
     "@types/react": "19.2.17",

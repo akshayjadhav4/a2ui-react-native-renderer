@@ -21,6 +21,7 @@ pnpm install
 pnpm build
 pnpm typecheck
 pnpm test
+pnpm example:test
 ```
 
 ## Development Rules
@@ -43,7 +44,7 @@ pnpm release:check
 ```
 
 This builds declarations and ESM output, typechecks examples, lints, checks
-formatting, runs tests, inspects the packed artifact, installs the tarball into
+formatting, runs renderer and Expo demo tests, inspects the packed artifact, installs the tarball into
 isolated Expo and bare React Native consumers, and bundles iOS and Android.
 
 ## Commits And Pull Requests

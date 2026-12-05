@@ -1,10 +1,35 @@
 # Public API
 
-Renderer imports come from `a2ui-react-native-renderer`. Catalog schema export
-uses `a2ui-react-native-renderer/catalog-schema`; optional testing tools use
-`a2ui-react-native-renderer/testing`. Other deep
-imports are not public API. Runtime values and TypeScript types are grouped
-below; related symbols share examples in the linked guides.
+The root and `a2ui-react-native-renderer/v1` expose the same A2UI 1.0 API.
+`a2ui-react-native-renderer/v0_9` exposes the 0.9 and 0.9.1 API.
+Use `/catalog-schema` for Node-side export and `/testing` for the 1.0 test harness.
+
+## A2UI 1.0
+
+- `defineA2UICatalog` accepts an ID, components, optional instructions, and optional functions. It returns a frozen catalog with `protocolVersion: "1.0"`.
+- `defineA2UIComponent` preserves schema inference, placement lists `allowedParents` and `allowedChildren`, and `checkable`. Presenters receive resolved props and generated setters, `dispatch`, `renderChild`, scope, validation, and accessibility. Style controls through your host design system.
+- `defineA2UIFunction` accepts a Zod argument object, `returnType`, optional `execute`, `allowedCallers`, and `requiresUserActivation`. A declaration without a local implementation can be executed by an agent through the function exchange. Passive local bindings require synchronous results.
+- `A2UIActionSchema`, `A2UIDataBindingSchema`, and the `A2UIDynamic*Schema` helpers use 1.0 `@path` and `@call` expressions. `A2UIChildListSchema` and `A2UIComponentIdSchema` describe structural references.
+- `createA2UIEngine` accepts `A2UIEngineOptions` with catalogs, limits, `onError`, `onRendererMessage`, and optional `functionTimeoutMs` (30 seconds by default). `applyMessage` and `applyMessages` accept decoded envelopes. A batch over its message limit is rejected before applying any operation. Within a valid-size batch, a rejected operation preserves accepted state and processing continues. `getSnapshot`, `subscribe`, `subscribeSurface`, `getSurface`, `getErrors`, and `dispose` follow the existing instance-owned lifecycle.
+- `A2UIRenderer` renders all active surfaces from a message array or external engine. `useA2UIEngine` owns an engine while mounted. Keep catalogs, limits, and the effective function timeout stable. Transport and diagnostic callbacks use the latest render values. `A2UISurface` renders one surface. `A2UIProvider`, `useA2UISurface`, `useA2UISurfaceIds`, and `useA2UIErrors` expose the same engine to descendants.
+- `A2UISurfaceSnapshot.catalogId` is optional. Each accepted `A2UIComponentSnapshot` includes its resolved catalog ID. Snapshot subscriptions observe accepted immutable state. `A2UIMessage` describes readonly agent-to-renderer input. `A2UIRendererToAgentMessage` describes outbound actions, errors, function requests, and function results. `A2UIUserAction` is a 1.0 action envelope.
+- `getRendererCapabilities` returns `A2UIRendererCapabilities`. `A2UIRendererCapabilitiesOptions` controls negotiated inline catalog documents. `getRendererDataModel(surfaceIds)` returns `A2UIRendererDataModel` for selected opted-in surfaces. The host attaches them as `a2uiRendererCapabilities` and `a2uiRendererDataModel` for the destination agent.
+- `A2UIAccessibility`, `A2UIValidationState`, `A2UICheckResult`, and `A2UIExtensionMetadata` describe resolved presenter feedback and metadata. `CallAgentFunctionMessage` and `RendererFunctionResponseMessage` describe the corresponding outbound envelopes.
+- `exportA2UIV1CatalogSchema` from `/catalog-schema` serializes a 1.0 catalog without presenters or implementations. The same entry provides `exportA2UICatalogSchema` for 0.9 and 0.9.1.
+- `createA2UITestHarness` from `/testing` or `/v1/testing` creates the real 1.0 engine and records messages with `getRendererMessages()` and action envelopes with `getActions()`. The 0.9 / 0.9.1 harness is under `/v0_9/testing`.
+
+The shared catalog utility types are `A2UIBindingScope`, `A2UIChildRenderer`,
+`A2UIResolvedChild`, `A2UIResolvedProps`, `A2UIPresenterProps`, `A2UIPresenter`,
+`A2UICatalog`, `A2UICatalogDefinition`, `A2UIComponentDefinition`,
+`A2UIComponentDefinitions`, `A2UIComponentSchemas`, `A2UIFunctionDefinition`,
+`A2UIFunctionReturnKind`, and `A2UIFunctionReturnMap`. Their definitions use the
+protocol selected by the import. Diagnostics, fallback props, limits, and their
+associated types follow the descriptions below.
+
+## A2UI 0.9 And 0.9.1
+
+The following sections document the 0.9 and 0.9.1 API from `/v0_9`.
+All optional entry points and unsupported deep imports follow the package export map.
 
 ## Catalog Values
 
@@ -43,7 +68,7 @@ when its contract changes incompatibly.
 ## Testing Entry
 
 Import `createA2UITestHarness`, `A2UITestHarnessOptions`, and `A2UITestHarness`
-from `a2ui-react-native-renderer/testing`. Options accept catalogs and optional
+from `a2ui-react-native-renderer/v0_9/testing`. Options accept catalogs and optional
 resource limits. The returned harness exposes its real `engine` and
 `getActions(): readonly A2UIUserAction[]`, returning a fresh frozen array of
 successfully dispatched actions in delivery order. It owns the action callback;

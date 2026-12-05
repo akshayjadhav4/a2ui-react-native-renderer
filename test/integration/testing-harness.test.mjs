@@ -8,8 +8,8 @@ import {
   A2UIDynamicStringSchema,
   A2UISurface,
   defineA2UICatalog,
-} from "../../lib/module/index.js";
-import { createA2UITestHarness } from "../../lib/module/testing.js";
+} from "../../lib/module/v0_9.js";
+import { createA2UITestHarness } from "../../lib/module/protocol/v0_9/testing.js";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 

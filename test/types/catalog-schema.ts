@@ -1,10 +1,13 @@
 import { z } from "zod";
 
-import { exportA2UICatalogSchema } from "a2ui-react-native-renderer/catalog-schema";
+import {
+  exportA2UICatalogSchema,
+  exportA2UIV1CatalogSchema,
+} from "a2ui-react-native-renderer/catalog-schema";
 import {
   defineA2UICatalog,
   defineA2UIComponent,
-} from "a2ui-react-native-renderer";
+} from "a2ui-react-native-renderer/v0_9";
 
 const catalog = defineA2UICatalog({
   id: "https://example.com/a2ui/catalog/v1",
@@ -38,3 +41,26 @@ exportA2UICatalogSchema(
     },
   }),
 );
+
+const versionedDocument = exportA2UIV1CatalogSchema({
+  id: "urn:example:catalog",
+  instructions: "Use the label to show a status.",
+  components: {
+    Label: {
+      schema: z.object({ text: z.string() }),
+      presenter: () => null,
+      allowedParents: ["Surface"],
+    },
+  },
+  functions: [
+    {
+      name: "getStatus",
+      args: z.object({ id: z.string() }),
+      returnType: "string",
+      allowedCallers: "rendererOrAgent",
+      execute: ({ id }: { id: string }) => id,
+    },
+  ],
+});
+versionedDocument.protocolVersion satisfies "1.0";
+versionedDocument.instructions?.toUpperCase();

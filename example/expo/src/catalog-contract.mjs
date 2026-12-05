@@ -4,9 +4,9 @@ export const FIXTURE_CATALOG_ID = "urn:example:a2ui:catalog:v1";
 /**
  * @param {{
  * z: typeof import("zod").z,
- * A2UIActionSchema: typeof import("a2ui-react-native-renderer").A2UIActionSchema,
- * A2UIChildListSchema: typeof import("a2ui-react-native-renderer").A2UIChildListSchema,
- * A2UIDynamicStringSchema: typeof import("a2ui-react-native-renderer").A2UIDynamicStringSchema
+ * A2UIActionSchema: typeof import("a2ui-react-native-renderer/v0_9").A2UIActionSchema,
+ * A2UIChildListSchema: typeof import("a2ui-react-native-renderer/v0_9").A2UIChildListSchema,
+ * A2UIDynamicStringSchema: typeof import("a2ui-react-native-renderer/v0_9").A2UIDynamicStringSchema
  * }} dependencies
  */
 export function createDemoSchemas({

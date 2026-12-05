@@ -5,11 +5,12 @@ import {
   defineA2UICatalog,
   type A2UIPresenterProps,
   type A2UIResolvedProps,
-} from "a2ui-react-native-renderer";
-import { Pressable, Text, TextInput, View, useColorScheme } from "react-native";
+} from "a2ui-react-native-renderer/v0_9";
+import { Pressable, Text, View, useColorScheme } from "react-native";
 import { z } from "zod";
 
 import { createDemoSchemas, FIXTURE_CATALOG_ID } from "./catalog-contract.mjs";
+import { CatalogTextInput } from "./components/catalog-text-input";
 export { FIXTURE_CATALOG_ID };
 const { ThemeSchema, ColumnSchema, TextSchema, InputSchema, ButtonSchema } =
   createDemoSchemas({
@@ -19,7 +20,7 @@ const { ThemeSchema, ColumnSchema, TextSchema, InputSchema, ButtonSchema } =
     A2UIDynamicStringSchema,
   });
 
-type PresenterProps<Schema extends z.AnyZodObject> = A2UIPresenterProps<
+type PresenterProps<Schema extends z.ZodObject> = A2UIPresenterProps<
   A2UIResolvedProps<z.output<Schema>>,
   z.output<typeof ThemeSchema>
 >;
@@ -85,23 +86,18 @@ function InputPresenter({ props, theme }: PresenterProps<typeof InputSchema>) {
   const colors = usePalette(theme);
 
   return (
-    <TextInput
-      accessibilityLabel={props.placeholder ?? "A2UI text input"}
-      editable={props.setValue !== undefined}
-      onChangeText={props.setValue}
+    <CatalogTextInput
+      label={props.placeholder ?? "A2UI text input"}
       placeholder={props.placeholder}
-      placeholderTextColor={colors.muted}
-      style={{
-        borderColor: colors.border,
-        borderCurve: "continuous",
-        borderRadius: 12,
-        borderWidth: 1,
-        color: colors.text,
-        fontSize: 17,
-        paddingHorizontal: 14,
-        paddingVertical: 12,
-      }}
+      setValue={props.setValue}
       value={props.value ?? ""}
+      appearance={{
+        surface: colors.background,
+        border: colors.border,
+        accent: colors.primary,
+        text: colors.text,
+        muted: colors.muted,
+      }}
     />
   );
 }

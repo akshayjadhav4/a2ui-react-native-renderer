@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 
 import type {
   A2UIFunctionDefinition,
@@ -15,7 +15,7 @@ const returnKinds = new Set<A2UIFunctionReturnKind>([
 ]);
 
 export function defineA2UIFunction<
-  const Args extends z.AnyZodObject,
+  const Args extends z.ZodObject,
   const ReturnKind extends A2UIFunctionReturnKind,
 >(
   definition: A2UIFunctionDefinition<Args, ReturnKind>,

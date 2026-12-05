@@ -1,30 +1,38 @@
-import { createA2UIEngine } from "./engine/engine.js";
-import type { A2UIEngine, A2UIEngineOptions } from "./engine/types.js";
-import type { A2UIUserAction } from "./types/messages.js";
+import {
+  createA2UIEngine,
+  type EngineOptions,
+  type RendererMessage,
+} from "./protocol/v1_0/core.js";
+import type { ActionMessage } from "./protocol/v1_0/actions.js";
 
-export type A2UITestHarnessOptions = Pick<
-  A2UIEngineOptions,
-  "catalogs" | "limits"
+export type A2UITestHarnessOptions = Omit<
+  EngineOptions,
+  "onRendererMessage" | "onError"
 >;
-
 export interface A2UITestHarness {
-  readonly engine: A2UIEngine;
-  getActions(): readonly A2UIUserAction[];
+  readonly engine: ReturnType<typeof createA2UIEngine>;
+  getActions(): readonly ActionMessage[];
+  getRendererMessages(): readonly RendererMessage[];
 }
 
 export function createA2UITestHarness(
   options: A2UITestHarnessOptions,
 ): A2UITestHarness {
-  const actions: A2UIUserAction[] = [];
+  const messages: RendererMessage[] = [];
   const engine = createA2UIEngine({
     ...options,
-    onAction: (action) => {
-      actions.push(action);
+    onRendererMessage: (message) => {
+      messages.push(message);
     },
   });
-
   return Object.freeze({
     engine,
-    getActions: () => Object.freeze([...actions]),
+    getActions: () =>
+      Object.freeze(
+        messages.filter(
+          (message): message is ActionMessage => "action" in message,
+        ),
+      ),
+    getRendererMessages: () => Object.freeze([...messages]),
   });
 }

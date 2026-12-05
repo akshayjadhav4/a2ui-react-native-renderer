@@ -1,4 +1,4 @@
-import type { A2UIMessage } from "a2ui-react-native-renderer";
+import type { A2UIMessage } from "a2ui-react-native-renderer/v0_9";
 
 import { FIXTURE_CATALOG_ID } from "./catalog";
 

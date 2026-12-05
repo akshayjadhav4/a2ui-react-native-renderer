@@ -10,7 +10,7 @@ import {
   A2UIRenderer,
   createA2UIEngine,
   defineA2UICatalog,
-} from "../../lib/module/index.js";
+} from "../../lib/module/v0_9.js";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -156,7 +156,10 @@ const catalog = defineA2UICatalog({
         React.createElement("NativeText", null, props.text),
     },
     Button: {
-      schema: z.object({ label: z.string(), action: z.record(z.unknown()) }),
+      schema: z.object({
+        label: z.string(),
+        action: z.record(z.string(), z.unknown()),
+      }),
       presenter: ({ props, dispatch }) =>
         React.createElement(
           "NativeButton",

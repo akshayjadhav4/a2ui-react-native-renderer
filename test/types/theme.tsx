@@ -4,7 +4,7 @@ import {
   defineA2UIComponent,
   createA2UIEngine,
   type A2UIPresenterProps,
-} from "../../src/index.js";
+} from "../../src/v0_9.js";
 import { exportA2UICatalogSchema } from "../../src/catalog-schema.js";
 
 const themeSchema = z.object({

@@ -1,36 +1,46 @@
 # React Native A2UI Renderer
 
-**`a2ui-react-native-renderer` is an A2UI renderer for React Native and Expo.**
-Build interactive, agent-driven interfaces using your own React Native components
-and design system. Supports A2UI `v0.9` and `v0.9.1`.
+Render agent-generated [A2UI](https://a2ui.org/) interfaces in **React Native and
+Expo** using your own components and design system.
 
-[A2UI](https://a2ui.org/) lets AI agents describe interactive interfaces as
-declarative JSON instead of executable UI code. This library brings that flow to
-React Native: your agent sends component descriptions and data, and the renderer
-validates them against your catalog and renders the components you allow.
-Stream UI updates, bind editable forms to data, and handle user actions with
-TypeScript and Zod schemas.
+Your backend sends JSON describing components and data. The renderer validates
+it against your **catalog**—an allowlist of Zod schemas and React presenters—and
+updates the native UI as messages arrive.
 
-**A2UI JSON → your catalog → your React Native UI**
+**A2UI messages → your catalog → your native components**
 
-New to A2UI? Start with the [quick start](#quick-start).
-Already building? Jump to [features](#features-and-guides),
-[streaming](#connect-a-message-stream), or the [API reference](./docs/api.md).
+Your app supplies the components, styling, transport and agent integration.
+No Basic Catalog or other visual catalog is bundled.
+
+## Supported versions
+
+| A2UI protocol | Package import                                                  | Message `version` |
+| ------------- | --------------------------------------------------------------- | ----------------- |
+| 1.0 (default) | `a2ui-react-native-renderer` or `a2ui-react-native-renderer/v1` | `"1.0"`           |
+| 0.9           | `a2ui-react-native-renderer/v0_9`                               | `"v0.9"`          |
+| 0.9.1         | `a2ui-react-native-renderer/v0_9`                               | `"v0.9.1"`        |
+
+Import catalog helpers and rendering APIs from the same entry. Choose the entry
+that matches your agent's messages; the renderer does not switch protocols
+automatically. The `/v0_9` entry handles both 0.9 and 0.9.1.
+
+Upgrading from npm 1.x? npm 2.0 changes the default API to A2UI 1.0 and requires
+Zod 4 for every protocol. See the [migration guide](./docs/migration.md).
 
 ## Install
 
 ```sh
-npm install a2ui-react-native-renderer 'zod@^3.25'
+npm install a2ui-react-native-renderer 'zod@^4.6.6'
 ```
 
-Requires React ≥18.2, React Native ≥0.76 (including Expo), and Zod ≥3.25 <4.
-React and React Native come from your app. Repository development requires Node.js ≥20.
+Requires React ≥18.2, React Native ≥0.76 and Zod ≥4.6.6 <5, with Node.js ≥20
+for tooling. Ships ESM and TypeScript declarations. Use the React and React
+Native versions supplied by your app.
 
 ## Quick start
 
-A **catalog** lists the components an agent may request. Each entry has a
-**schema** for its allowed properties and a **presenter** that renders them.
-Start with one text component:
+Define a catalog outside your React component. Each entry pairs a schema for
+incoming properties with a presenter that renders them:
 
 ```tsx
 import { Text } from "react-native";
@@ -41,9 +51,8 @@ import {
   type A2UIMessage,
 } from "a2ui-react-native-renderer";
 
-// Define once, outside your React component.
-export const catalog = defineA2UICatalog({
-  id: "urn:example:a2ui:catalog:v1",
+const catalog = defineA2UICatalog({
+  id: "example.com:app",
   components: {
     Text: {
       schema: z.object({ text: z.string() }),
@@ -52,19 +61,12 @@ export const catalog = defineA2UICatalog({
   },
 });
 
-// In a real app, these messages come from your backend.
 const messages: A2UIMessage[] = [
   {
-    version: "v0.9.1",
+    version: "1.0",
     createSurface: {
       surfaceId: "welcome",
       catalogId: catalog.id,
-    },
-  },
-  {
-    version: "v0.9.1",
-    updateComponents: {
-      surfaceId: "welcome",
       components: [{ id: "root", component: "Text", text: "Hello from A2UI" }],
     },
   },
@@ -75,188 +77,156 @@ export function AgentUI() {
 }
 ```
 
-This displays **Hello from A2UI**. A **surface** is one independent interface:
-`createSurface` creates it, and `updateComponents` supplies its components.
-The entry component has the ID `root`; `catalogId` must match your catalog.
-Use `version: "v0.9"` for a v0.9 producer.
+This displays **Hello from A2UI**. A **surface** is an independently updated
+interface. Its entry component has the ID `root`. The incoming `component` name
+must match a catalog entry; a supplied `catalogId` must match a registered catalog.
+In 1.0, components can select their own catalog with `@catalogId`.
 
-`A2UIRenderer` owns the engine and renders all active surfaces. Append incoming
-messages to the array to apply more updates. Keep the catalog definition stable
-while mounted. See [core concepts](./docs/concepts.md) for the message lifecycle.
+`A2UIRenderer` owns the engine and displays all active surfaces. Append incoming
+messages to a new array while preserving earlier message objects. Keep catalog
+objects stable while mounted. Later messages can update components or data and
+delete surfaces. See [core concepts](./docs/concepts.md) for the lifecycle.
 
-## Features and guides
+### Using 0.9 or 0.9.1
 
-| Feature                    | Use                                                    | Guide                                                                                    |
-| -------------------------- | ------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
-| Custom components          | Zod schemas + native presenters                        | [Components](./docs/catalogs.md#define-components)                                       |
-| Data binding               | `A2UIDynamic*Schema` helpers                           | [Bindings](./docs/catalogs.md#dynamic-values-and-bindings)                               |
-| Editable inputs            | Direct bindings + generated setters such as `setValue` | [Editable values](./docs/catalogs.md#dynamic-values-and-bindings)                        |
-| Layouts and lists          | `renderChild`, child IDs, and templates                | [Children](./docs/catalogs.md#children-and-templates)                                    |
-| User actions               | Presenter `dispatch` + engine `onAction`               | [Actions](./docs/catalogs.md#actions)                                                    |
-| Client functions           | `defineA2UIFunction`                                   | [Functions](./docs/catalogs.md#functions)                                                |
-| Surface themes             | Catalog `themeSchema` + presenter `theme`              | [Themes](./docs/catalogs.md#surface-themes)                                              |
-| Data model sharing         | `engine.getClientDataModel(surfaceIds)`                | [Model sharing](./docs/streaming-and-actions.md#attach-the-current-data-model)           |
-| Surface placement          | `useA2UIEngine` + `A2UISurface`                        | [Streaming](./docs/streaming-and-actions.md)                                             |
-| Loading states             | `renderPending`                                        | [Progressive rendering](./docs/streaming-and-actions.md#progressive-components-and-data) |
-| Catalog schema export      | `exportA2UICatalogSchema`                              | [Schema export](./docs/catalogs.md#export-a-catalog-for-an-agent)                        |
-| Errors and resource limits | `onError`, `renderFallback`, `limits`                  | [Errors and security](./docs/errors-and-security.md)                                     |
-| Catalog testing            | `createA2UITestHarness` from the `/testing` entry      | [Testing](./docs/testing.md)                                                             |
+For A2UI 0.9 or 0.9.1, replace the quick-start imports with:
 
-**Actions are your app's contract.** You define event names and handle them in
-`onAction`; the renderer does not invent business actions. Local functions are
-registered separately and run on the client.
+```tsx
+import {
+  A2UIRenderer,
+  defineA2UICatalog,
+  type A2UIMessage,
+} from "a2ui-react-native-renderer/v0_9";
+```
 
-**Model sharing is explicit.** When a surface opts in with `sendDataModel: true`,
-`getClientDataModel` can return its current model, including user edits. Your app
-selects the destination's surface IDs and attaches the result to outgoing
-messages as `metadata.a2uiClientDataModel`. The renderer does not send it itself.
+Define the same text catalog using these imports. In 0.9 and 0.9.1, messages create the
+surface and supply its components separately. Replace the quick-start messages
+with this array; use `"v0.9"` for a 0.9 agent:
 
-## Connect a message stream
+```json
+[
+  {
+    "version": "v0.9.1",
+    "createSurface": { "surfaceId": "welcome", "catalogId": "example.com:app" }
+  },
+  {
+    "version": "v0.9.1",
+    "updateComponents": {
+      "surfaceId": "welcome",
+      "components": [
+        { "id": "root", "component": "Text", "text": "Hello from A2UI" }
+      ]
+    }
+  }
+]
+```
 
-Your backend can send A2UI messages as they become available: create a surface,
-add components, update their data, or delete the surface. Feed each incoming
-message to `engine.applyMessage`; the visible UI updates automatically.
+Bindings in 0.9 and 0.9.1 use `{path: "/name"}` and action callbacks use `onAction`.
+A2UI 1.0 uses `{"@path": "/name"}` and `onRendererMessage`. See the
+[migration guide](./docs/migration.md) for the complete differences.
 
-Here is a **WebSocket example**. Your app passes an already-connected
-`backendSocket` whose text frames each contain one A2UI JSON message, plus the
-`surfaceId` it wants to display. It reuses `catalog` from the quick start.
+## Connect your backend
+
+For streamed messages or individual surface placement, use `useA2UIEngine`
+with `A2UISurface`. This example reuses the 1.0 `catalog` above:
 
 ```tsx
 import { useEffect } from "react";
-import { A2UISurface, useA2UIEngine } from "a2ui-react-native-renderer";
+import {
+  A2UISurface,
+  useA2UIEngine,
+  type A2UIRendererToAgentMessage,
+} from "a2ui-react-native-renderer";
 
 export function AgentSurface({
-  backendSocket,
+  subscribe,
+  send,
   surfaceId,
 }: {
-  backendSocket: WebSocket;
+  subscribe: (receive: (message: unknown) => void) => () => void;
+  send: (message: A2UIRendererToAgentMessage) => void | Promise<void>;
   surfaceId: string;
 }) {
   const engine = useA2UIEngine({
     catalogs: [catalog],
+    onRendererMessage: send,
     onError: (error) => console.error("A2UI rendering failed", error),
   });
 
-  useEffect(() => {
-    function handleBackendMessage(event: { data?: unknown }) {
-      if (typeof event.data !== "string") return;
-
-      let a2uiMessage: unknown;
-      try {
-        a2uiMessage = JSON.parse(event.data);
-      } catch {
-        console.error("Backend sent invalid JSON");
-        return;
-      }
-      engine.applyMessage(a2uiMessage);
-    }
-
-    backendSocket.addEventListener("message", handleBackendMessage);
-    return () => {
-      backendSocket.removeEventListener("message", handleBackendMessage);
-    };
-  }, [backendSocket, engine]);
+  useEffect(
+    () => subscribe((message) => engine.applyMessage(message)),
+    [engine, subscribe],
+  );
 
   return <A2UISurface engine={engine} surfaceId={surfaceId} />;
 }
 ```
 
-The listener receives **A2UI JSON from your backend**, not individual LLM text
-tokens. If your backend wraps messages in another envelope, extract the A2UI
-message before passing it to the engine. HTTP streaming and other transports
-use the same `applyMessage` call.
+`subscribe` and `send` are functions supplied by your app. `subscribe` delivers
+decoded A2UI message objects and returns an unsubscribe function; `send` handles
+outgoing action, function and error messages. Use AG-UI, HTTP streaming, SSE,
+WebSocket or another transport. Your app owns message decoding and connections.
+The hook disposes its engine on unmount; React runs the subscription cleanup.
 
-React removes this listener on cleanup; `useA2UIEngine` disposes its engine on
-unmount. Your app owns opening, reconnecting, and closing the socket. Mount the
-listener before your backend starts delivering messages. For several surfaces
-in one conversation, keep one engine in the conversation owner and pass it to
-each `A2UISurface`.
+For multiple surfaces in one session, create one engine in their shared owner
+and pass it to each `A2UISurface`. Use `createA2UIEngine` outside React and call
+`dispose()` when finished. See [streaming and actions](./docs/streaming-and-actions.md).
 
-| Rendering need                              | API                                                                           |
-| ------------------------------------------- | ----------------------------------------------------------------------------- |
-| Render a message array                      | `<A2UIRenderer catalogs={[catalog]} messages={messages} />`                   |
-| Render all surfaces from an existing engine | `<A2UIRenderer engine={engine} />`                                            |
-| Place one surface                           | `<A2UISurface engine={engine} surfaceId="welcome" />`                         |
-| Manage an engine outside React              | `createA2UIEngine`; call `dispose()` when finished                            |
-| Read state in descendants                   | `A2UIProvider` with `useA2UISurface`, `useA2UISurfaceIds`, or `useA2UIErrors` |
+## Bindings, interactions and recovery
 
-Keep catalog objects/order and effective resource limits stable for a hook-owned
-engine; remount to change them. Action/error callbacks may change on rerender.
-See [streaming and actions](./docs/streaming-and-actions.md) for a complete
-subscription, action replies, model sharing, and cleanup.
+- **Editable values:** define a property with an `A2UIDynamic*Schema` helper.
+  A 1.0 value such as `{"@path": "/name"}` resolves against the surface data.
+  A bound `value` property gives the presenter `props.value` and optional
+  `props.setValue`. Call the setter from your native input handler.
+- **Actions:** define an `A2UIActionSchema` property and call
+  `dispatch(props.action)` from a native interaction. Your app handles the
+  resulting message in `onRendererMessage` (`onAction` for 0.9 and 0.9.1).
+- **Layouts and lists:** use child-reference schemas and `renderChild` to place
+  registered children, including data-driven templates.
+- **Partial delivery:** all three versions support progressive component updates.
+  Use `renderPending` for missing components. Missing bound data resolves to
+  `undefined`; your app supplies loading, timeout and retry behavior.
+- **Errors:** use `onError` for reporting and `renderFallback` for error UI.
+  Invalid messages preserve accepted state where possible; later valid updates
+  can recover. Configure engine `limits` for your app's resource budget.
+
+See [catalogs](./docs/catalogs.md) for presenter patterns and
+[errors and security](./docs/errors-and-security.md) for validation boundaries.
 
 ## Give your agent the catalog
 
-Export your catalog as JSON Schema so your backend can tell an agent which
-components, properties, functions, and theme values the app accepts:
+Export JSON Schema so your backend can tell the agent which components,
+properties and functions the app accepts:
 
 ```ts
-import { exportA2UICatalogSchema } from "a2ui-react-native-renderer/catalog-schema";
-import { catalog } from "./catalog";
+import { exportA2UIV1CatalogSchema } from "a2ui-react-native-renderer/catalog-schema";
 
-const agentCatalog = exportA2UICatalogSchema(catalog);
-const json = JSON.stringify(agentCatalog);
-// Deliver this JSON through your own agent infrastructure.
+const agentCatalog = exportA2UIV1CatalogSchema(catalog);
 ```
 
-Generate this in a build environment that can load your catalog module. If it
-imports native components, serve the generated JSON artifact from your backend.
-The export contains schemas, not native presenters or function implementations.
-See [schema export](./docs/catalogs.md#export-a-catalog-for-an-agent) for supported
-Zod shapes and catalog versioning.
+Use `exportA2UICatalogSchema` from the same entry for 0.9 and 0.9.1 catalogs. Generate
+the JSON in a build environment that can load your catalog, then deliver it
+through your agent infrastructure. For server-side generation, keep schemas
+separate from native imports. Presenters and function implementations are excluded.
+See [catalog export](./docs/catalogs.md#export-a-catalog-for-an-agent).
 
-## Before shipping
+## Build troubleshooting
 
-- **Handle errors:** provide `onError` for reporting and `renderFallback` for your
-  error UI. With `diagnostics="production"`, the default error UI renders nothing.
-- **Expect partial delivery:** `v0.9` and `v0.9.1` accept progressive component updates.
-  Missing components can render through `renderPending`; your app owns timeout
-  and retry decisions. Missing bound data reaches presenters as `undefined`.
-- **Understand recovery:** invalid messages report structured errors and preserve
-  the last valid revision when possible. Later messages in a batch still run;
-  a batch exceeding its size limit is rejected in full.
-- **Set appropriate limits:** incoming content is validated against message and
-  catalog schemas, structural references, JSON pointers, cycles, and resource limits.
+Expo's Babel preset handles Zod's syntax. If a bare React Native build reports
+an `Export namespace` error, follow the
+[Babel compatibility fix](./docs/migration.md#bare-react-native-babel-setup).
 
-See [errors and security](./docs/errors-and-security.md) for error codes,
-validation boundaries, and configuration.
+## Example and guides
 
-## What your app owns
+The [Expo playground](./example/expo/README.md) includes replay fixtures for all
+three protocols and optional Gemini-generated 1.0 UI streamed through AG-UI.
 
-Your app supplies components, styling, networking, agent integration, and surface
-placement. This lets you use your existing design system.
-
-- No Basic Catalog or other visual catalog is bundled.
-- No transport, agent, model, chat UI, persistence, or server integration is included.
-- The package provides ESM and TypeScript declarations.
-
-## Try the Expo demo
-
-The [example app](./example/expo/README.md) includes local fixtures and a network
-demo for both protocol versions: editable forms, actions, themes, model sharing,
-progressive rendering, and error recovery.
-
-From this repository:
-
-```sh
-pnpm install
-pnpm build
-pnpm --filter a2ui-renderer-example start
-```
-
-Press `i` for iOS or `a` for Android. For **Network demo**, also start
-`pnpm --filter a2ui-demo-server start` in another terminal. See the
-[demo instructions](./example/expo/README.md#run-the-network-demo) for emulator
-and physical-device endpoints.
-
-## Reference and contributing
-
-- [API reference](./docs/api.md) — complete exports, options, and types
-- [Architecture](./docs/architecture.md) — runtime internals and ownership
-- [Migration guide](./docs/migration.md) — upgrading from the earlier API
-- [Changelog](./CHANGELOG.md) — changes by version
-- [Contributing](./CONTRIBUTING.md) — setup and development checks
-- [Release process](./RELEASING.md) — package verification and publishing
+- [API reference](./docs/api.md) — exports, options and types
+- [Catalogs](./docs/catalogs.md) — components, bindings, children and functions
+- [Streaming and actions](./docs/streaming-and-actions.md) — engine ownership and transport
+- [Testing](./docs/testing.md) — test your catalog with the real engine
+- [Migration](./docs/migration.md) — protocol and package upgrades
+- [Changelog](./CHANGELOG.md) · [Contributing](./CONTRIBUTING.md)
 
 ## License
 

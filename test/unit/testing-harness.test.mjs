@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { z } from "zod";
-import { createA2UITestHarness } from "../../lib/module/testing.js";
+import { createA2UITestHarness } from "../../lib/module/protocol/v0_9/testing.js";
 
 const catalog = {
   id: "urn:test:harness",

@@ -1,5 +1,92 @@
 # Migration Guide
 
+## Upgrading to npm 2.0
+
+The root import now selects A2UI 1.0. The explicit `/v1` entry exports the same
+values and types. For agents still sending `v0.9` or `v0.9.1`, update the import
+from `a2ui-react-native-renderer` to `a2ui-react-native-renderer/v0_9`. Use
+`a2ui-react-native-renderer/v0_9/testing` for the 0.9 / 0.9.1 test harness.
+Both wire versions continue to use the shared `/v0_9` implementation.
+
+### Upgrade catalog schemas to Zod 4
+
+npm 2.0 requires **Zod ≥4.6.6 <5** for every protocol entry, including `/v0_9`.
+Install `zod@^4.6.6` and rebuild your app's catalogs with Zod 4. Ordinary app
+imports remain `import { z } from "zod"`. Zod 3 schemas, including schemas from
+`zod/v3`, are rejected during engine construction even when catalog helpers
+are bypassed. Existing wire payloads do not need a change for this dependency
+migration.
+
+Common authoring updates:
+
+```ts
+// Zod 3: z.record(z.unknown())
+const context = z.record(z.string(), z.unknown());
+// Zod 3: z.AnyZodObject
+type ComponentSchema = z.ZodObject;
+```
+
+Zod 4 integers are limited to JavaScript's safe-integer range; catalog export
+preserves those bounds. Unknown-valued object properties are required unless
+marked `.optional()`. Defaults and error formats also changed; review the
+[Zod migration guide](https://zod.dev/v4/changelog) for custom schemas. The
+exporter retains its supported wire-schema subset and rejects refinements,
+transforms, and unsupported formats with a named path.
+
+#### Bare React Native Babel setup
+
+If your bare React Native build reports `Export namespace should be first
+transformed`, add Babel's namespace-export transform. Zod 4 uses this syntax,
+and the plain React Native presets tested here do not transform it by default.
+Expo's Babel preset already handles it and needs no additional plugin.
+
+For the affected bare app, install the plugin:
+
+```sh
+npm install --save-dev @babel/plugin-transform-export-namespace-from
+```
+
+Add it to your existing `babel.config.js` plugin list, keeping any other plugins:
+
+```js
+module.exports = {
+  presets: ["module:@react-native/babel-preset"],
+  plugins: ["@babel/plugin-transform-export-namespace-from"],
+};
+```
+
+Restart Metro with a cleared cache after changing Babel configuration. This is
+app build tooling, not a renderer runtime dependency. See the
+[Babel plugin documentation](https://babeljs.io/docs/babel-plugin-transform-export-namespace-from).
+
+### Select the A2UI wire protocol
+
+To adopt protocol 1.0, import from the root or `/v1` and update the agent and
+catalog together. The public entry selects the protocol API for that connection.
+
+| Existing 0.9 API or payload                  | A2UI 1.0                                                                |
+| -------------------------------------------- | ----------------------------------------------------------------------- |
+| `version: "v0.9"` or `"v0.9.1"`              | `version: "1.0"`                                                        |
+| Dynamic `{path: "/name"}` and `{call: "fn"}` | `{"@path": "/name"}` and `{"@call": "fn"}`                              |
+| Required surface `catalogId`                 | Optional default, with node `@catalogId` overrides                      |
+| Separate initial component and data updates  | Optional inline `components` and `dataModel` in `createSurface`         |
+| Missing update value deletes data            | Required `value`, with `null` deleting the target                       |
+| `createSurface.theme` and `themeSchema`      | Host-owned styling                                                      |
+| Function `returns`                           | `returnType`, caller policy and optional user-activation requirement    |
+| Engine `onAction`                            | `onRendererMessage` receiving an action, error, call or result envelope |
+| `getClientDataModel`                         | `getRendererDataModel` and `getRendererCapabilities`                    |
+| `exportA2UICatalogSchema`                    | `exportA2UIV1CatalogSchema` from `/catalog-schema`                      |
+
+The host owns transport, connection lifetime and destination selection for shared
+data. Use a fresh engine when the connection retires. Catalogs are app-owned and
+style native controls. `@checks` and `@accessibility` resolve through the engine
+and must be applied by the presenters. Repeated items can use `@index`.
+Renderer and agent function calls use correlated IDs and retire on deletion,
+changed inputs, timeout, or engine disposal. Read the [1.0 API](./api.md#a2ui-10)
+for the callback and function authorization contracts.
+
+## Earlier migration to npm 1.0
+
 This guide covers upgrading from `a2ui-react-native-renderer` 0.1.x to 1.0.0,
 and moving from an app-local or simplified `spec` renderer. Existing package
 users should review the binding, progressive rendering, batch recovery, and
@@ -190,7 +277,8 @@ Apache-2.0. Preparing this candidate does not publish it.
 - `A2UIResolvedProps` now models optional binding setters, missing values, and
   nested resolved properties. A TypeScript consumer may need to guard `setX`
   calls and handle `undefined` values.
-- Zod 3.25 is a peer contract; Zod 4 schemas are not supported.
+- npm 1.0 used Zod 3.25 as its peer contract. For npm 2.0, follow the Zod 4
+  upgrade instructions above.
 - React Native Web is not a guaranteed initial target.
 - There is no native module, so both React Native architectures can consume the
   JavaScript package when peer versions are satisfied.

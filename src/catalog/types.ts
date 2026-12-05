@@ -1,5 +1,6 @@
+import type { ResolvedProps } from "./resolvePropTypes.js";
 import type { ReactNode } from "react";
-import type { z } from "zod";
+import type { z } from "zod/v4";
 
 import type {
   A2UIAction,
@@ -18,33 +19,15 @@ export interface A2UIResolvedChild {
   readonly basePath: string;
 }
 
-type A2UIDynamicWireValue = A2UIDataBindingValue | A2UIFunctionCallValue;
-
-type A2UIResolvedProp<Value> = [NonNullable<Value>] extends [A2UIAction]
-  ? Value
-  : [NonNullable<Value>] extends [A2UIChildList]
-    ? readonly A2UIResolvedChild[] | Extract<Value, undefined>
-    : A2UIDataBindingValue extends NonNullable<Value>
-      ? A2UIResolvedLiteral<Exclude<Value, A2UIDynamicWireValue>> | undefined
-      : A2UIResolvedLiteral<Value>;
-
-type A2UIResolvedLiteral<Value> = Value extends readonly (infer Item)[]
-  ? readonly A2UIResolvedProp<Item>[]
-  : Value extends object
-    ? A2UIResolvedProps<Value>
-    : Value;
-
-type A2UIBindingSetters<Props extends object> = {
-  readonly [
-    Key in keyof Props as A2UIDataBindingValue extends NonNullable<Props[Key]>
-      ? `set${Capitalize<string & Key>}`
-      : never
-  ]?: (value: Exclude<Props[Key], A2UIDynamicWireValue | undefined>) => void;
-};
-
-export type A2UIResolvedProps<Props extends object> = {
-  readonly [Key in keyof Props]: A2UIResolvedProp<Props[Key]>;
-} & A2UIBindingSetters<Props>;
+export type A2UIResolvedProps<Props extends object> = ResolvedProps<
+  Props,
+  {
+    binding: A2UIDataBindingValue;
+    call: A2UIFunctionCallValue;
+    action: A2UIAction;
+    children: A2UIChildList;
+  }
+>;
 
 export type A2UIChildRenderer = (
   componentId: string,
@@ -53,12 +36,36 @@ export type A2UIChildRenderer = (
 
 export type A2UIComponentAction = A2UIAction;
 
+export interface A2UIExtensionMetadata {
+  readonly extensions?: Readonly<Record<string, unknown>>;
+}
+
+export interface A2UICheckResult {
+  readonly valid: boolean;
+  readonly code?: string;
+  readonly message?: string;
+  readonly severity?: "error" | "warning" | "info";
+}
+
+export interface A2UIValidationState {
+  readonly isValid: boolean;
+  readonly isPending?: boolean;
+  readonly results: readonly A2UICheckResult[];
+}
+
+export interface A2UIAccessibility {
+  readonly label?: string;
+  readonly description?: string;
+  readonly live: "off" | "polite" | "assertive";
+  readonly hidden: boolean;
+}
+
 export type A2UIReadonlyTheme<Value> = Value extends object
   ? { readonly [Key in keyof Value]: A2UIReadonlyTheme<Value[Key]> }
   : Value;
 
-type CatalogTheme<Schema extends z.AnyZodObject | undefined> =
-  Schema extends z.AnyZodObject ? z.output<Schema> : Record<string, unknown>;
+type CatalogTheme<Schema extends z.ZodObject | undefined> =
+  Schema extends z.ZodObject ? z.output<Schema> : Record<string, unknown>;
 
 export interface A2UIPresenterProps<
   Props extends object,
@@ -70,7 +77,12 @@ export interface A2UIPresenterProps<
   readonly componentId: string;
   readonly scope: A2UIBindingScope;
   readonly renderChild: A2UIChildRenderer;
-  readonly dispatch: (action: A2UIComponentAction) => void;
+  readonly dispatch: (
+    action: A2UIComponentAction,
+    metadata?: A2UIExtensionMetadata,
+  ) => void;
+  readonly validation?: A2UIValidationState;
+  readonly accessibility?: A2UIAccessibility;
 }
 
 export type A2UIPresenter<
@@ -79,7 +91,7 @@ export type A2UIPresenter<
 > = (props: A2UIPresenterProps<Props, Theme>) => ReactNode;
 
 export interface A2UIComponentDefinition<
-  Schema extends z.AnyZodObject = z.AnyZodObject,
+  Schema extends z.ZodObject = z.ZodObject,
   Theme extends object = Record<string, unknown>,
 > {
   readonly schema: Schema;
@@ -100,7 +112,7 @@ export interface A2UIFunctionReturnMap {
 }
 
 export interface A2UIFunctionDefinition<
-  Args extends z.AnyZodObject = z.AnyZodObject,
+  Args extends z.ZodObject = z.ZodObject,
   ReturnKind extends A2UIFunctionReturnKind = A2UIFunctionReturnKind,
 > {
   readonly name: string;
@@ -110,7 +122,7 @@ export interface A2UIFunctionDefinition<
   readonly description?: string;
 }
 
-export type A2UIComponentSchemas = Readonly<Record<string, z.AnyZodObject>>;
+export type A2UIComponentSchemas = Readonly<Record<string, z.ZodObject>>;
 
 export type A2UIComponentDefinitions<
   Schemas extends A2UIComponentSchemas = A2UIComponentSchemas,
@@ -126,7 +138,7 @@ export interface A2UICatalog<
   Schemas extends A2UIComponentSchemas = A2UIComponentSchemas,
   Functions extends readonly A2UIFunctionDefinition[] =
     readonly A2UIFunctionDefinition[],
-  ThemeSchema extends z.AnyZodObject | undefined = undefined,
+  ThemeSchema extends z.ZodObject | undefined = undefined,
 > {
   readonly id: string;
   readonly themeSchema?: ThemeSchema;
@@ -140,7 +152,7 @@ export interface A2UICatalog<
 export interface A2UICatalogDefinition<
   Schemas extends A2UIComponentSchemas,
   Functions extends readonly A2UIFunctionDefinition[],
-  ThemeSchema extends z.AnyZodObject | undefined = undefined,
+  ThemeSchema extends z.ZodObject | undefined = undefined,
 > {
   readonly id: string;
   readonly themeSchema?: ThemeSchema;

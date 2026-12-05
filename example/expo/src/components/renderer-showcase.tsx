@@ -3,7 +3,7 @@ import {
   useA2UIEngine,
   type A2UIRendererError,
   type A2UIUserAction,
-} from "a2ui-react-native-renderer";
+} from "a2ui-react-native-renderer/v0_9";
 import { useEffect, useRef, useState } from "react";
 import {
   Pressable,

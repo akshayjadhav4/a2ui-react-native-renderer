@@ -35,24 +35,21 @@ let mounted: ReturnType<typeof TestRenderer.create> | undefined;
 try {
   harness.engine.applyMessages([
     {
-      version: "v0.9.1",
-      createSurface: { surfaceId: "form", catalogId: catalog.id },
-    },
-    {
-      version: "v0.9.1",
-      updateDataModel: { surfaceId: "form", value: { draft: "First" } },
-    },
-    {
-      version: "v0.9.1",
-      updateComponents: {
+      version: "1.0",
+      createSurface: {
         surfaceId: "form",
+        catalogId: catalog.id,
+        dataModel: { draft: "First" },
         components: [
           {
             id: "root",
             component: "Form",
-            value: { path: "/draft" },
+            value: { "@path": "/draft" },
             action: {
-              event: { name: "submit", context: { value: { path: "/draft" } } },
+              event: {
+                name: "submit",
+                context: { value: { "@path": "/draft" } },
+              },
             },
           },
         ],
@@ -73,9 +70,37 @@ try {
   await act(() =>
     mounted!.root.findByProps({ testID: "form" }).props.onPress(),
   );
-  assert.equal(harness.getActions()[0]?.context.value, "Edited");
+  assert.equal(harness.getActions()[0]?.action.context.value, "Edited");
   assert.deepEqual(harness.engine.getErrors(), []);
 } finally {
   if (mounted) await act(() => mounted!.unmount());
   harness.engine.dispose();
+}
+
+export function checkHeadlessProtocol() {
+  const catalog = {
+    id: "urn:test:catalog",
+    components: {
+      Text: { schema: z.object({ text: z.string() }), presenter: () => null },
+    },
+    functions: [],
+  };
+  const harness = createA2UITestHarness({ catalogs: [catalog] });
+
+  try {
+    harness.engine.applyMessages([
+      {
+        version: "1.0",
+        createSurface: {
+          surfaceId: "form",
+          catalogId: catalog.id,
+          components: [{ id: "root", component: "Text", text: "Hello" }],
+        },
+      },
+    ]);
+    assert.equal(harness.engine.getSurface("form")?.rootId, "root");
+    assert.deepEqual(harness.engine.getErrors(), []);
+  } finally {
+    harness.engine.dispose();
+  }
 }

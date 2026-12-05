@@ -33,6 +33,10 @@ const requiredFiles = [
   "lib/typescript/index.d.ts",
   "lib/module/catalog-schema.js",
   "lib/typescript/catalog-schema.d.ts",
+  "lib/module/v1.js",
+  "lib/typescript/v1.d.ts",
+  "lib/module/v0_9.js",
+  "lib/typescript/v0_9.d.ts",
   "lib/module/testing.js",
   "lib/typescript/testing.d.ts",
 ];
@@ -124,9 +128,9 @@ function assertPackageMetadata(packageJson, packageRoot) {
   if (packageJson.name !== "a2ui-react-native-renderer") {
     throw new Error("Packed package has an unexpected name");
   }
-  if (packageJson.version !== "1.0.0" || packageJson.license !== "Apache-2.0") {
+  if (packageJson.version !== "2.0.0" || packageJson.license !== "Apache-2.0") {
     throw new Error(
-      "Packed package must match the 1.0.0 / Apache-2.0 release candidate",
+      "Packed package must match the 2.0.0 / Apache-2.0 release candidate",
     );
   }
   if (
@@ -137,6 +141,10 @@ function assertPackageMetadata(packageJson, packageRoot) {
     throw new Error(
       "Packed renderer gained a runtime schema-export dependency",
     );
+  }
+
+  if (packageJson.peerDependencies?.zod !== ">=4.6.6 <5") {
+    throw new Error("Packed renderer must require patched Zod 4.6.6 or newer");
   }
 
   const forbiddenDependencies = [
@@ -163,6 +171,17 @@ function assertPackageMetadata(packageJson, packageRoot) {
       throw new Error("Packed package is missing a public entrypoint");
     }
     readFileSync(resolve(packageRoot, target), "utf8");
+  }
+
+  for (const name of ["v1", "v0_9"]) {
+    const entry = packageJson.exports?.["./" + name];
+    if (
+      entry?.import !== `./lib/module/${name}.js` ||
+      entry?.types !== `./lib/typescript/${name}.d.ts` ||
+      entry?.["react-native"] !== entry.import
+    ) {
+      throw new Error(`Packed package is missing the ${name} subpath`);
+    }
   }
 
   const catalogSchemaExport = packageJson.exports?.["./catalog-schema"];

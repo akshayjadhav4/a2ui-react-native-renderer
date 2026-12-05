@@ -1,9 +1,12 @@
 # Test Your Catalog and Surfaces
 
-The optional `a2ui-react-native-renderer/testing` entry provides
-`createA2UITestHarness({ catalogs, limits? })`. It uses the real engine and
-records dispatched user actions. Bring your own assertions and mounting tools;
-the package does not install a test runner or React testing framework.
+Examples use **A2UI 1.0** through the root import and `/testing` (also available
+as `/v1` and `/v1/testing`). For **A2UI 0.9 and 0.9.1**, use `/v0_9` with
+`/v0_9/testing`; see the [version-specific differences](#a2ui-09-and-091).
+
+`createA2UITestHarness({ catalogs, limits?, functionTimeoutMs? })` uses the real
+1.0 engine and records outbound messages. Bring your own assertions and mounting
+tools; the package does not install a test runner or React testing framework.
 
 ## Headless Protocol Checks
 
@@ -19,7 +22,7 @@ import { createA2UITestHarness } from "a2ui-react-native-renderer/testing";
 const catalog = {
   id: "urn:test:catalog",
   components: {
-    Text: { schema: z.object({ text: z.string() }), presenter: null },
+    Text: { schema: z.object({ text: z.string() }), presenter: () => null },
   },
   functions: [],
 };
@@ -28,13 +31,10 @@ const harness = createA2UITestHarness({ catalogs: [catalog] });
 try {
   harness.engine.applyMessages([
     {
-      version: "v0.9.1",
-      createSurface: { surfaceId: "form", catalogId: catalog.id },
-    },
-    {
-      version: "v0.9.1",
-      updateComponents: {
+      version: "1.0",
+      createSurface: {
         surfaceId: "form",
+        catalogId: catalog.id,
         components: [{ id: "root", component: "Text", text: "Hello" }],
       },
     },
@@ -96,24 +96,21 @@ let mounted: ReturnType<typeof TestRenderer.create> | undefined;
 try {
   harness.engine.applyMessages([
     {
-      version: "v0.9.1",
-      createSurface: { surfaceId: "form", catalogId: catalog.id },
-    },
-    {
-      version: "v0.9.1",
-      updateDataModel: { surfaceId: "form", value: { draft: "First" } },
-    },
-    {
-      version: "v0.9.1",
-      updateComponents: {
+      version: "1.0",
+      createSurface: {
         surfaceId: "form",
+        catalogId: catalog.id,
+        dataModel: { draft: "First" },
         components: [
           {
             id: "root",
             component: "Form",
-            value: { path: "/draft" },
+            value: { "@path": "/draft" },
             action: {
-              event: { name: "submit", context: { value: { path: "/draft" } } },
+              event: {
+                name: "submit",
+                context: { value: { "@path": "/draft" } },
+              },
             },
           },
         ],
@@ -134,7 +131,7 @@ try {
   await act(() =>
     mounted!.root.findByProps({ testID: "form" }).props.onPress(),
   );
-  assert.equal(harness.getActions()[0]?.context.value, "Edited");
+  assert.equal(harness.getActions()[0]?.action.context.value, "Edited");
   assert.deepEqual(harness.engine.getErrors(), []);
 } finally {
   if (mounted) await act(() => mounted!.unmount());
@@ -142,15 +139,43 @@ try {
 }
 ```
 
-Each `getActions()` call returns a fresh frozen array. Previously returned
+In 1.0, `getActions()` returns action envelopes, so assertions read
+`getActions()[0]?.action.context`. `getRendererMessages()` includes all outbound
+envelopes: actions, function requests/results, and protocol-defined errors.
+It is the harness's record of what would go through `onRendererMessage`.
+
+Each call to either getter returns a fresh frozen array. Previously returned
 arrays do not grow when later actions arrive. Payloads and timestamps retain
 the engine's normal semantics; this helper does not normalize or clone them.
-Only successfully dispatched event actions are recorded. Function actions run
-through the renderer's registered functions and are not user-action events.
+`getActions()` includes only successfully dispatched event actions. Function-call
+actions are not user-action events; use `getRendererMessages()` to inspect
+exchanged function messages.
 
 Use `engine.getErrors()` for diagnostics and `engine.getSurface()` for data.
-The harness owns the action callback and accepts only catalogs and limits.
+The 1.0 harness owns `onRendererMessage` and `onError`. Configure catalogs,
+optional limits, and an optional function timeout; inspect recorded messages
+and engine errors instead of supplying callbacks.
 Dispose each engine in test cleanup; create another harness for another test.
 
-The [Expo network example](./streaming-and-actions.md#runnable-local-network-example) shares schema definitions
-with its test catalog and exercises the same protocol through actual sockets.
+The [Expo playground](./streaming-and-actions.md#runnable-expo-example) shares schema definitions
+with its test catalog and demonstrates bundled replay and HTTP streaming.
+
+## A2UI 0.9 And 0.9.1
+
+Use rendering/catalog imports from `a2ui-react-native-renderer/v0_9` and
+`createA2UITestHarness` from `a2ui-react-native-renderer/v0_9/testing`. Both
+versions use the same harness; select `"v0.9"` or `"v0.9.1"` in each message.
+
+Send `createSurface` with a `catalogId`, then separate `updateDataModel` and
+`updateComponents` messages. Replace `{"@path": "/draft"}` with
+`{ path: "/draft" }` in the mounted example. These versions' `getActions()`
+returns action bodies, so the assertion becomes:
+
+```ts
+assert.equal(harness.getActions()[0]?.context.value, "Edited");
+```
+
+The 0.9 / 0.9.1 harness accepts catalogs and optional limits and records the
+`onAction` callback. It has no `getRendererMessages()` or function-timeout option.
+The same disposal, binding interaction, and recovery checks apply to all three
+protocol versions. See the [migration guide](./migration.md).

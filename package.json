@@ -1,6 +1,6 @@
 {
   "name": "a2ui-react-native-renderer",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "description": "A2UI renderer for React Native and Expo. Build native generative UI from AI agent JSON with your own components, TypeScript, and Zod schemas.",
   "keywords": [
     "a2ui",
@@ -52,7 +52,29 @@
       "import": "./lib/module/testing.js",
       "default": "./lib/module/testing.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./v1": {
+      "types": "./lib/typescript/v1.d.ts",
+      "react-native": "./lib/module/v1.js",
+      "import": "./lib/module/v1.js",
+      "default": "./lib/module/v1.js"
+    },
+    "./v0_9": {
+      "types": "./lib/typescript/v0_9.d.ts",
+      "react-native": "./lib/module/v0_9.js",
+      "import": "./lib/module/v0_9.js",
+      "default": "./lib/module/v0_9.js"
+    },
+    "./v0_9/testing": {
+      "types": "./lib/typescript/protocol/v0_9/testing.d.ts",
+      "import": "./lib/module/protocol/v0_9/testing.js",
+      "default": "./lib/module/protocol/v0_9/testing.js"
+    },
+    "./v1/testing": {
+      "types": "./lib/typescript/testing.d.ts",
+      "import": "./lib/module/testing.js",
+      "default": "./lib/module/testing.js"
+    }
   },
   "files": [
     "lib",
@@ -70,21 +92,22 @@
     "prepublishOnly": "node scripts/assert-release-ready.mjs && pnpm release:check",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.type-tests.json --noEmit",
     "lint": "eslint src --max-warnings=0",
-    "format": "prettier --write src test scripts package.json tsconfig.json tsconfig.type-tests.json eslint.config.mjs README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md RELEASING.md docs",
-    "format:check": "prettier --check src test scripts package.json tsconfig.json tsconfig.type-tests.json eslint.config.mjs README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md RELEASING.md docs",
+    "format": "prettier --write src test example/expo/test scripts package.json tsconfig.json tsconfig.type-tests.json eslint.config.mjs README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md RELEASING.md docs",
+    "format:check": "prettier --check src test example/expo/test scripts package.json tsconfig.json tsconfig.type-tests.json eslint.config.mjs README.md CHANGELOG.md CONTRIBUTING.md SECURITY.md RELEASING.md docs",
     "example:typecheck": "pnpm --filter a2ui-renderer-example typecheck",
     "example:check": "pnpm example:typecheck && pnpm --filter a2ui-renderer-example lint",
+    "example:test": "pnpm build && pnpm --filter a2ui-renderer-example test",
     "example:export": "pnpm build && pnpm --filter a2ui-renderer-example export",
     "test": "pnpm build && node --test test/unit/*.test.mjs test/integration/*.test.mjs",
     "test:coverage": "pnpm build && node --test --experimental-test-coverage test/unit/*.test.mjs test/integration/*.test.mjs",
     "pack:check": "pnpm build && node scripts/pack-check.mjs",
     "consumer:smoke": "pnpm build && node scripts/consumer-smoke.mjs",
-    "release:check": "pnpm build && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm pack:check && pnpm consumer:smoke"
+    "release:check": "pnpm build && pnpm typecheck && pnpm lint && pnpm format:check && pnpm test && pnpm example:test && pnpm pack:check && pnpm consumer:smoke"
   },
   "peerDependencies": {
     "react": ">=18.2",
     "react-native": ">=0.76",
-    "zod": ">=3.25 <4"
+    "zod": ">=4.6.6 <5"
   },
   "engines": {
     "node": ">=20"
@@ -106,17 +129,17 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.1.1",
-    "@types/react": "^19.2.17",
+    "@types/react": "^19.3.0",
     "@types/react-test-renderer": "^19.1.0",
     "ajv": "8.20.0",
     "eslint": "^10.7.0",
     "prettier": "^3.9.5",
-    "react": "19.2.3",
-    "react-native": "0.86.0",
+    "react": "19.3.0",
+    "react-native": "0.88.1",
     "react-native-builder-bob": "0.43.0",
-    "react-test-renderer": "19.2.3",
+    "react-test-renderer": "19.3.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.64.0",
-    "zod": "3.25.76"
+    "zod": "4.6.7"
   }
 }

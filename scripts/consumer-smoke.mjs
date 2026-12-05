@@ -27,8 +27,8 @@ try {
   console.log(`Consumer smoke workspace: ${smokeRoot}`);
   const { tarballPath } = createPackedArtifact(join(smokeRoot, "artifact"));
 
-  verifyExpoConsumer(tarballPath);
   verifyBareConsumer(tarballPath);
+  verifyExpoConsumer(tarballPath);
   console.log("Packed consumer smoke checks passed");
 } finally {
   if (keepTemporaryFiles) {
@@ -39,15 +39,45 @@ try {
 }
 
 function verifyExpoConsumer(tarballPath) {
-  const consumerRoot = join(smokeRoot, "expo");
+  const workspaceRoot = join(smokeRoot, "expo");
+  const consumerRoot = join(workspaceRoot, "example/expo");
   copyConsumer(join(repositoryRoot, "example/expo"), consumerRoot);
+  // Preserve the reviewed dependency graph and patch policy in an isolated
+  // workspace. Only the renderer dependency is replaced with the tarball.
+  const { devDependencies } = JSON.parse(
+    readFileSync(join(repositoryRoot, "package.json"), "utf8"),
+  );
+  writeFileSync(
+    join(workspaceRoot, "package.json"),
+    `${JSON.stringify({ name: "a2ui-smoke-workspace", private: true, devDependencies }, null, 2)}\n`,
+  );
+  cpSync(
+    join(repositoryRoot, "pnpm-lock.yaml"),
+    join(workspaceRoot, "pnpm-lock.yaml"),
+  );
+  cpSync(join(repositoryRoot, "patches"), join(workspaceRoot, "patches"), {
+    recursive: true,
+  });
+  cpSync(
+    join(repositoryRoot, "pnpm-workspace.yaml"),
+    join(workspaceRoot, "pnpm-workspace.yaml"),
+  );
   installPackedDependency(consumerRoot, tarballPath);
   assertIsolatedPackage(consumerRoot);
 
   run("pnpm", ["exec", "tsc", "--noEmit"], consumerRoot);
   run(
     "pnpm",
-    ["exec", "expo", "export", "--platform", "ios", "--output-dir", "dist/ios"],
+    [
+      "exec",
+      "expo",
+      "export",
+      "--clear",
+      "--platform",
+      "ios",
+      "--output-dir",
+      "dist/ios",
+    ],
     consumerRoot,
   );
   run(
@@ -56,6 +86,7 @@ function verifyExpoConsumer(tarballPath) {
       "exec",
       "expo",
       "export",
+      "--clear",
       "--platform",
       "android",
       "--output-dir",
@@ -89,8 +120,16 @@ function copyConsumer(sourceRoot, destinationRoot) {
     filter: (source) => {
       const path = relative(sourceRoot, source);
       const firstSegment = path.split(/[\\/]/, 1)[0];
-      return ![".expo", ".vscode", "dist", "node_modules"].includes(
-        firstSegment,
+      return (
+        !firstSegment.startsWith(".env") &&
+        ![
+          ".expo",
+          ".vscode",
+          "dist",
+          "node_modules",
+          "ios",
+          "android",
+        ].includes(firstSegment)
       );
     },
   });
@@ -126,6 +165,10 @@ function assertIsolatedPackage(consumerRoot) {
     "lib/typescript/index.d.ts",
     "lib/module/catalog-schema.js",
     "lib/typescript/catalog-schema.d.ts",
+    "lib/module/v1.js",
+    "lib/typescript/v1.d.ts",
+    "lib/module/v0_9.js",
+    "lib/typescript/v0_9.d.ts",
     "lib/module/testing.js",
     "lib/typescript/testing.d.ts",
   ]) {
@@ -157,7 +200,7 @@ function assertIsolatedPackage(consumerRoot) {
       "--input-type=module",
       "-e",
       `
-    import { createA2UITestHarness } from "a2ui-react-native-renderer/testing";
+    import { createA2UITestHarness } from "a2ui-react-native-renderer/v0_9/testing";
     import { z } from "zod";
     const catalog = { id: "urn:packed:harness", components: { Text: { schema: z.object({ text: z.string() }), presenter: null } }, functions: [] };
     const harness = createA2UITestHarness({ catalogs: [catalog] });

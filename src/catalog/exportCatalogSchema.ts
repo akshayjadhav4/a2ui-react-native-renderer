@@ -1,7 +1,8 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 
 import {
   convertCatalogSchema,
+  assertCatalogObjectSchema,
   isRequiredCatalogProperty,
 } from "./convertCatalogSchema.js";
 import { convertFunctionSchema } from "./convertFunctionSchema.js";
@@ -27,24 +28,20 @@ interface A2UICatalogSchemaDocument {
 export function exportA2UICatalogSchema<
   Schemas extends A2UIComponentSchemas,
   Functions extends readonly A2UIFunctionDefinition[],
-  ThemeSchema extends z.AnyZodObject | undefined = undefined,
+  ThemeSchema extends z.ZodObject | undefined = undefined,
 >(
   catalog: A2UICatalog<Schemas, Functions, ThemeSchema>,
 ): A2UICatalogSchemaDocument {
   const definitions = catalog.components as Readonly<
     Record<
       string,
-      { readonly schema: z.AnyZodObject; readonly description?: string }
+      { readonly schema: z.ZodObject; readonly description?: string }
     >
   >;
   const components = Object.fromEntries(
     Object.entries(definitions).map(([name, definition]) => {
-      const shape = definition.schema.shape as Record<string, z.ZodTypeAny>;
-      if (!(definition.schema._def.catchall instanceof z.ZodNever)) {
-        throw new TypeError(
-          `Unsupported catalog schema at components.${name}.catchall`,
-        );
-      }
+      const shape = definition.schema.shape as Record<string, z.ZodType>;
+      assertCatalogObjectSchema(definition.schema, `components.${name}`);
       for (const reserved of ["id", "component"]) {
         if (Object.hasOwn(shape, reserved)) {
           throw new TypeError(
@@ -75,14 +72,14 @@ export function exportA2UICatalogSchema<
             {
               type: "object",
               properties: {
-                ...(definition.schema._def.unknownKeys === "strict"
+                ...(definition.schema._zod.def.catchall instanceof z.ZodNever
                   ? { id: true }
                   : {}),
                 component: { const: name },
                 ...properties,
               },
               required: ["component", ...required],
-              ...(definition.schema._def.unknownKeys === "strict"
+              ...(definition.schema._zod.def.catchall instanceof z.ZodNever
                 ? { additionalProperties: false }
                 : {}),
             },

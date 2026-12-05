@@ -1,7 +1,8 @@
 import {
   inspectA2UISchemaBehavior,
   type A2UISchemaBehavior,
-} from "../protocol/v0_9/behavior.js";
+  type A2UISchemaProtocol,
+} from "../catalog/schemaBehavior.js";
 
 import type { A2UIRegisteredCatalog } from "../engine/types.js";
 import type { A2UIRendererError } from "../errors/types.js";
@@ -18,35 +19,89 @@ export interface ValidatedComponent {
   readonly props: Readonly<Record<string, unknown>>;
 }
 
-export type A2UIComponentGraph = Readonly<Record<string, ValidatedComponent>>;
+export type A2UIComponentGraph<
+  Component extends ValidatedComponent = ValidatedComponent,
+> = Readonly<Record<string, Component>>;
 
-export interface ValidateComponentUpdateInput {
+interface GraphUpdateInput<Component extends ValidatedComponent> {
+  readonly schemaProtocol?: A2UISchemaProtocol;
   readonly surfaceId: string;
-  readonly catalog: A2UIRegisteredCatalog;
-  readonly current: A2UIComponentGraph;
-  readonly updates: readonly Readonly<Record<string, unknown>>[];
+  readonly current: A2UIComponentGraph<Component>;
   readonly limits: A2UIResourceLimits;
+  readonly validateExpressions?: (value: unknown, kind: ExpressionKind) => void;
 }
 
-export type ValidateComponentUpdateResult =
+export interface ValidateComponentUpdateInput extends GraphUpdateInput<ValidatedComponent> {
+  readonly catalog: A2UIRegisteredCatalog;
+  readonly updates: readonly Readonly<Record<string, unknown>>[];
+}
+
+type ValidateComponentUpdateResult<
+  Component extends ValidatedComponent = ValidatedComponent,
+> =
   | {
       readonly success: true;
-      readonly components: A2UIComponentGraph;
+      readonly components: A2UIComponentGraph<Component>;
       readonly pendingComponentIds: readonly string[];
     }
-  | { readonly success: false; readonly error: A2UIRendererError };
+  | GraphFailure;
+
+interface GraphFailure {
+  readonly success: false;
+  readonly error: A2UIRendererError;
+}
 
 export function validateComponentUpdate({
-  surfaceId,
   catalog,
+  updates,
+  ...input
+}: ValidateComponentUpdateInput): ValidateComponentUpdateResult {
+  const result = validateGraphUpdate({
+    ...input,
+    catalogId: catalog.id,
+    getCatalog: () => catalog,
+    updates: updates.map((component) => ({ component, catalog, metadata: {} })),
+  });
+  if (!result.success) return result;
+  return {
+    success: true,
+    components: result.components,
+    pendingComponentIds: result.pendingComponentIds,
+  };
+}
+
+interface CatalogComponentUpdate<Metadata extends object> {
+  readonly component: Readonly<Record<string, unknown>>;
+  readonly catalog: Pick<A2UIRegisteredCatalog, "id" | "components">;
+  readonly metadata: Metadata;
+}
+
+interface CatalogGraphUpdateInput<
+  Metadata extends object,
+> extends GraphUpdateInput<ValidatedComponent & Metadata> {
+  readonly catalogId?: string;
+  readonly getCatalog: (
+    component: ValidatedComponent & Metadata,
+  ) => Pick<A2UIRegisteredCatalog, "id" | "components"> | undefined;
+  readonly updates: readonly CatalogComponentUpdate<Metadata>[];
+}
+
+export function validateGraphUpdate<Metadata extends object>({
+  schemaProtocol = "0.9",
+  surfaceId,
+  catalogId,
+  getCatalog,
   current,
   updates,
   limits,
-}: ValidateComponentUpdateInput): ValidateComponentUpdateResult {
-  const candidate: Record<string, ValidatedComponent> = { ...current };
+  validateExpressions = validateDynamicPayload,
+}: CatalogGraphUpdateInput<Metadata>) {
+  const candidate: Record<string, ValidatedComponent & Metadata> = {
+    ...current,
+  };
   const updatedIds = new Set<string>();
 
-  for (const [index, component] of updates.entries()) {
+  for (const [index, { component, catalog, metadata }] of updates.entries()) {
     const path = `/updateComponents/components/${String(index)}`;
     const id = component.id;
     if (typeof id !== "string" || id.length === 0) {
@@ -116,7 +171,12 @@ export function validateComponentUpdate({
     }
 
     Object.defineProperty(candidate, id, {
-      value: Object.freeze({ id, type, props: freezeRecord(props) }),
+      value: Object.freeze({
+        ...metadata,
+        id,
+        type,
+        props: freezeRecord(props),
+      }),
       enumerable: true,
       writable: true,
       configurable: true,
@@ -130,13 +190,25 @@ export function validateComponentUpdate({
       message: `A2UI surface exceeds the ${String(limits.maxComponentsPerSurface)} component limit`,
       severity: "error",
       surfaceId,
-      catalogId: catalog.id,
+      ...(catalogId === undefined ? {} : { catalogId }),
       path: "/updateComponents/components",
     });
   }
 
   const edges = new Map<string, readonly string[]>();
+  const componentCatalogIds = new Map<string, string>();
   for (const component of Object.values(candidate)) {
+    const catalog = getCatalog(component);
+    if (catalog === undefined) {
+      return failure({
+        code: "UNKNOWN_CATALOG",
+        message: `A2UI component "${component.id}" has no registered catalog`,
+        severity: "error",
+        surfaceId,
+        componentId: component.id,
+      });
+    }
+    componentCatalogIds.set(component.id, catalog.id);
     const definition = Object.prototype.hasOwnProperty.call(
       catalog.components,
       component.type,
@@ -158,8 +230,9 @@ export function validateComponentUpdate({
     try {
       collectBehaviorReferences(
         component.props,
-        inspectA2UISchemaBehavior(definition.schema),
+        inspectA2UISchemaBehavior(definition.schema, schemaProtocol),
         references,
+        validateExpressions,
       );
     } catch (cause) {
       return failure({
@@ -182,7 +255,7 @@ export function validateComponentUpdate({
       if (reference.length === 0) {
         return invalidReference(
           surfaceId,
-          catalog.id,
+          componentCatalogIds.get(componentId),
           `/components/${escapePointerToken(componentId)}`,
           `A2UI component "${componentId}" has an empty child reference`,
           componentId,
@@ -197,7 +270,7 @@ export function validateComponentUpdate({
       message: `A2UI surface exceeds the ${String(limits.maxComponentsPerSurface)} pending component limit`,
       severity: "error",
       surfaceId,
-      catalogId: catalog.id,
+      ...(catalogId === undefined ? {} : { catalogId }),
       path: "/updateComponents/components",
     });
   }
@@ -206,7 +279,7 @@ export function validateComponentUpdate({
   if (cycle !== undefined) {
     return invalidReference(
       surfaceId,
-      catalog.id,
+      componentCatalogIds.get(cycle),
       `/components/${escapePointerToken(cycle)}`,
       `A2UI component graph contains a cycle at "${cycle}"`,
       cycle,
@@ -220,15 +293,16 @@ export function validateComponentUpdate({
       message: `A2UI component graph exceeds the ${String(limits.maxComponentDepth)} level depth limit`,
       severity: "error",
       surfaceId,
-      catalogId: catalog.id,
+      ...(catalogId === undefined ? {} : { catalogId }),
       componentId: "root",
       path: "/components/root",
     });
   }
 
   return {
-    success: true,
+    success: true as const,
     components: freezeRecord(candidate),
+    edges,
     pendingComponentIds: collectPendingFromRoot(edges),
   };
 }
@@ -255,16 +329,19 @@ function collectPendingFromRoot(
   return Object.freeze(Array.from(pending));
 }
 
+type ExpressionKind = "DYNAMIC" | "ACTION" | "CHECKABLE";
+
 function collectBehaviorReferences(
   value: unknown,
   behavior: A2UISchemaBehavior,
   references: string[],
+  validateExpressions: (value: unknown, kind: ExpressionKind) => void,
 ): void {
   switch (behavior.type) {
     case "DYNAMIC":
     case "ACTION":
     case "CHECKABLE":
-      validateDynamicPayload(value);
+      validateExpressions(value, behavior.type);
       return;
     case "STRUCTURAL":
       if (Array.isArray(value)) {
@@ -292,14 +369,24 @@ function collectBehaviorReferences(
     case "ARRAY":
       if (Array.isArray(value)) {
         for (const item of value) {
-          collectBehaviorReferences(item, behavior.element, references);
+          collectBehaviorReferences(
+            item,
+            behavior.element,
+            references,
+            validateExpressions,
+          );
         }
       }
       return;
     case "OBJECT":
       if (isRecord(value)) {
         for (const [key, childBehavior] of Object.entries(behavior.shape)) {
-          collectBehaviorReferences(value[key], childBehavior, references);
+          collectBehaviorReferences(
+            value[key],
+            childBehavior,
+            references,
+            validateExpressions,
+          );
         }
       }
       return;
@@ -391,23 +478,23 @@ function findMaximumDepth(
 
 function invalidReference(
   surfaceId: string,
-  catalogId: string,
+  catalogId: string | undefined,
   path: string,
   message: string,
   componentId?: string,
-): ValidateComponentUpdateResult {
+): GraphFailure {
   return failure({
     code: "INVALID_REFERENCE",
     message,
     severity: "error",
     surfaceId,
-    catalogId,
+    ...(catalogId === undefined ? {} : { catalogId }),
     ...(componentId === undefined ? {} : { componentId }),
     path,
   });
 }
 
-function failure(error: A2UIRendererError): ValidateComponentUpdateResult {
+function failure(error: A2UIRendererError): GraphFailure {
   return { success: false, error: Object.freeze(error) };
 }
 

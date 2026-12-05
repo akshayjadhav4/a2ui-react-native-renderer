@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createA2UIEngine, defineA2UICatalog } from "../../lib/module/index.js";
+import { createA2UIEngine, defineA2UICatalog } from "../../lib/module/v0_9.js";
 import {
   readDataPointer,
   resolveBindingPath,

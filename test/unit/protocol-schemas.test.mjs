@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { A2UIComponentIdSchema } from "../../lib/module/index.js";
+import { A2UIComponentIdSchema } from "../../lib/module/v0_9.js";
 import {
   A2UIWireMessageSchema,
   A2UIWireActionEnvelopeSchema,

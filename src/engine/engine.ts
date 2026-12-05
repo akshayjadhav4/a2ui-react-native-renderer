@@ -1,3 +1,9 @@
+import { createEngineSnapshot } from "./snapshot.js";
+import { validateCatalogSchemas } from "../catalog/validateSchemas.js";
+import {
+  createBindingRules,
+  readLegacyBindingPath,
+} from "../protocol/v0_9/resolveProps.js";
 import type { A2UIRendererError } from "../errors/types.js";
 import { prepareClientDataModel } from "./clientDataModel.js";
 import { resolveA2UIAction } from "./actions.js";
@@ -20,6 +26,7 @@ const EMPTY_ERRORS: readonly A2UIRendererError[] = Object.freeze([]);
 
 export function createA2UIEngine(options: A2UIEngineOptions): A2UIEngine {
   validateCatalogs(options.catalogs);
+  validateCatalogSchemas(options.catalogs);
   const limits = resolveA2UIResourceLimits(options.limits);
 
   const core = new A2UIProtocolCore(options.catalogs, limits);
@@ -192,6 +199,10 @@ export function createA2UIEngine(options: A2UIEngineOptions): A2UIEngine {
       surfaceListeners.clear();
     },
     [A2UI_ENGINE_INTERNALS]: {
+      readBindingPath: readLegacyBindingPath,
+      getComponentCatalogId: (surface) => surface.catalogId,
+      getBindingRules: (catalogId) =>
+        createBindingRules(catalogs.get(catalogId)?.functions ?? []),
       getCatalog(catalogId: string) {
         return catalogs.get(catalogId);
       },
@@ -273,57 +284,6 @@ export function createA2UIEngine(options: A2UIEngineOptions): A2UIEngine {
   };
 
   return Object.freeze(engine);
-}
-
-function createEngineSnapshot(
-  revision: number,
-  surfaceIds: readonly string[],
-  surfaceErrors: ReadonlyMap<string, A2UIRendererError>,
-  errors: readonly A2UIRendererError[],
-  previous?: A2UIEngineSnapshot,
-): A2UIEngineSnapshot {
-  return Object.freeze({
-    revision,
-    surfaceIds: stableList(surfaceIds, previous?.surfaceIds),
-    failedSurfaceIds: stableMapKeys(surfaceErrors, previous?.failedSurfaceIds),
-    errorCount: errors.length,
-  });
-}
-
-function stableList(
-  current: readonly string[],
-  previous: readonly string[] | undefined,
-): readonly string[] {
-  if (
-    previous?.length === current.length &&
-    current.every((value, index) => previous[index] === value)
-  ) {
-    return previous;
-  }
-  return current;
-}
-
-function stableMapKeys(
-  map: ReadonlyMap<string, unknown>,
-  previous: readonly string[] | undefined,
-): readonly string[] {
-  if (previous?.length === map.size) {
-    let index = 0;
-    let unchanged = true;
-    for (const key of map.keys()) {
-      if (previous[index] !== key) {
-        unchanged = false;
-        break;
-      }
-      index += 1;
-    }
-
-    if (unchanged) {
-      return previous;
-    }
-  }
-
-  return Object.freeze(Array.from(map.keys()));
 }
 
 function validateCatalogs(catalogs: A2UIEngineOptions["catalogs"]): void {

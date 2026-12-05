@@ -16,14 +16,20 @@ import {
   type A2UIRecoveryConfig,
 } from "../errors/DevelopmentFallback.js";
 import type { A2UIDiagnosticsMode } from "../errors/diagnostics.js";
-import { getA2UIEngineInternals } from "../engine/internals.js";
+import {
+  getA2UIEngineInternals,
+  type A2UIRenderingEngine,
+} from "../engine/internals.js";
 import type { A2UIEngine } from "../engine/types.js";
 import { A2UIComponentNode } from "../rendering/presenterAdapter.js";
-import { A2UIProvider, useA2UIEngineContext } from "./A2UIProvider.js";
-import { useA2UISurface } from "./hooks.js";
+import {
+  A2UIProvider,
+  useA2UIEngineContext,
+  type A2UIContextEngine,
+} from "./A2UIProvider.js";
 
-export interface A2UISurfaceProps {
-  readonly engine?: A2UIEngine;
+export interface A2UISurfaceProps<Engine = A2UIEngine> {
+  readonly engine?: Engine;
   readonly surfaceId: string;
   readonly diagnostics?: A2UIDiagnosticsMode;
   readonly renderFallback?: A2UIFallbackRenderer;
@@ -37,20 +43,29 @@ export interface A2UISurfaceProps {
 export const A2UISurface = memo(function A2UISurface({
   engine,
   ...props
-}: A2UISurfaceProps): ReactNode {
-  const content = createElement(A2UISurfaceContent, props);
+}: A2UISurfaceProps<A2UIContextEngine>): ReactNode {
+  const content = createElement(A2UISurfaceFromContext, props);
   return engine === undefined
     ? content
     : createElement(A2UIProvider, { engine }, content);
 });
 
-const A2UISurfaceContent = memo(function A2UISurfaceContent({
+type SurfaceContentProps = Omit<A2UISurfaceProps, "engine">;
+
+const A2UISurfaceFromContext = memo(function A2UISurfaceFromContext(
+  props: SurfaceContentProps,
+): ReactNode {
+  const engine = useA2UIEngineContext();
+  return createElement(A2UISurfaceContent, { ...props, engine });
+});
+
+export const A2UISurfaceContent = memo(function A2UISurfaceContent({
+  engine,
   surfaceId,
   diagnostics = "auto",
   renderFallback,
   renderPending,
-}: A2UISurfaceProps): ReactNode {
-  const engine = useA2UIEngineContext();
+}: SurfaceContentProps & { readonly engine: A2UIRenderingEngine }): ReactNode {
   const source = useRef({ engine, surfaceId, generation: 0 });
   if (
     source.current.engine !== engine ||
@@ -63,7 +78,15 @@ const A2UISurfaceContent = memo(function A2UISurfaceContent({
     };
   }
   const internals = getA2UIEngineInternals(engine);
-  const surface = useA2UISurface(surfaceId);
+  const subscribe = useCallback(
+    (listener: () => void) => engine.subscribeSurface(surfaceId, listener),
+    [engine, surfaceId],
+  );
+  const getSnapshot = useCallback(
+    () => engine.getSurface(surfaceId),
+    [engine, surfaceId],
+  );
+  const surface = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   const surfaceError = useA2UISurfaceError(engine, surfaceId);
   const recovery = useMemo<A2UIRecoveryConfig>(
     () => ({
@@ -118,7 +141,7 @@ const A2UISurfaceContent = memo(function A2UISurfaceContent({
 });
 
 function useA2UISurfaceError(
-  engine: A2UIEngine,
+  engine: A2UIRenderingEngine,
   surfaceId: string,
 ): A2UIRendererError | undefined {
   const subscribe = useCallback(
@@ -137,7 +160,7 @@ function useA2UISurfaceError(
 
 function createSurfaceError(
   surfaceId: string,
-  catalogId: string,
+  catalogId: string | undefined,
   cause: unknown,
 ): A2UIRendererError {
   return {
@@ -145,7 +168,7 @@ function createSurfaceError(
     message: "A2UI surface failed to render",
     severity: "error",
     surfaceId,
-    catalogId,
+    ...(catalogId === undefined ? {} : { catalogId }),
     cause,
   };
 }

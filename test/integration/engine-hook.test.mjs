@@ -11,7 +11,7 @@ import {
   DEFAULT_A2UI_RESOURCE_LIMITS,
   defineA2UICatalog,
   useA2UIEngine,
-} from "../../lib/module/index.js";
+} from "../../lib/module/v0_9.js";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -24,7 +24,7 @@ const catalog = defineA2UICatalog({
         React.createElement("NativeText", null, props.text),
     },
     Button: {
-      schema: z.object({ action: z.record(z.unknown()) }),
+      schema: z.object({ action: z.record(z.string(), z.unknown()) }),
       presenter: ({ props, dispatch }) =>
         React.createElement("NativeButton", {
           onPress: () => dispatch(props.action),

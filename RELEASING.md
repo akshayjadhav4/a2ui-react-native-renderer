@@ -27,7 +27,7 @@ the package-owned protocol core, hook/direct-surface and explicit-engine
 lifetimes, progressive graphs, binding setters, actions/errors, reactivity,
 catalog export, and the optional testing entry. Check links and compile the
 guide fixtures with `pnpm typecheck`; run the documentation tests and package
-contents check. Confirm that `tasks/` remains local and absent from the tarball.
+contents check. Confirm the tarball contains only intended release files.
 
 Present corrections, verification results and unresolved limitations to the
 maintainer, and obtain explicit confirmation before publishing. This is a
@@ -54,7 +54,7 @@ approval automatically. Reaudit affected sections if the candidate changes.
 3. Move the relevant `CHANGELOG.md` entries from `[Unreleased]` to a dated
    heading matching that approved version and release date. Update the
    version/license assertions in `scripts/pack-check.mjs` when approved metadata
-   changes: they currently protect the `1.0.0` / Apache-2.0 candidate values.
+   changes: they currently protect the `2.0.0` / Apache-2.0 candidate values.
    The publish readiness guard currently accepts stable versions only;
    prerelease publishing needs a separately reviewed guard/test update.
 
@@ -63,7 +63,12 @@ approval automatically. Reaudit affected sections if the candidate changes.
    ```sh
    pnpm install --frozen-lockfile
    pnpm release:check
+   pnpm example:check
+   pnpm audit
    ```
+
+   Review dependency audit results before publishing and record unresolved
+   findings in the release review notes.
 
 5. Review the real packed artifact:
 
@@ -82,6 +87,21 @@ approval automatically. Reaudit affected sections if the candidate changes.
    ```sh
    git status --short
    ```
+
+## 2.0 Compatibility Review
+
+- npm package version `2.0.0` makes A2UI protocol `1.0` the default API.
+  These are separate version numbers. `/v1` pins the protocol API explicitly.
+- Existing protocol 0.9 and 0.9.1 apps must move imports to `/v0_9` and test
+  helpers to `/v0_9/testing` before upgrading. Review `docs/migration.md`.
+- Every protocol entry requires Zod ≥4.6.6 <5. Verify consumers rebuild catalogs
+  with Zod 4 and do not pass schemas from the `zod/v3` compatibility entry.
+- Confirm the candidate tarball builds in both isolated Expo and bare React
+  Native consumers on iOS and Android. `release:check` exercises these paths.
+- Repeat the native Replay flows for all three protocols and a live Gemini form
+  submission on the candidate. Check VoiceOver/TalkBack behavior and Replay with
+  the agent endpoint unavailable. Production JS bundle checks do not exercise
+  native layout, assistive technologies, or live provider behavior.
 
 ## Publish
 

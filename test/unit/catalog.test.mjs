@@ -8,7 +8,7 @@ import {
   defineA2UIComponent,
   defineA2UIFunction,
   A2UIDynamicStringSchema,
-} from "../../lib/module/index.js";
+} from "../../lib/module/v0_9.js";
 
 const TextComponent = defineA2UIComponent({
   schema: z.object({ text: z.string() }),

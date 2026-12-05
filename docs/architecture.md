@@ -1,6 +1,7 @@
 # Architecture
 
-The package has one job: process A2UI v0.9 and v0.9.1 messages and render their
+The package processes A2UI 1.0 at the root and `/v1`, plus v0.9 and v0.9.1
+through `/v0_9`, and renders their
 surfaces through a consumer-owned native catalog.
 
 ```text
@@ -36,7 +37,7 @@ configuration.
 
 ### Protocol Core
 
-The core parses v0.9 and v0.9.1 messages, validates each transition against the
+Each version-specific core parses its protocol messages, validates each transition against the
 application's catalog, and publishes immutable surface snapshots. It contains
 only the protocol behavior the native renderer needs: lifecycle, component
 graphs, data models, bindings, and action values. React does not own a second
@@ -53,7 +54,7 @@ references are recorded as pending while known cycles and limits still fail.
 
 ### Render Resolver
 
-The resolver selects the surface catalog, resolves dynamic properties and
+The resolver selects the component's catalog (the surface catalog in 0.9 / 0.9.1), resolves dynamic properties and
 template scope, renders the presenter as a React component, and recursively renders explicit child
 references. Component and surface error boundaries prevent consumer presenter
 failures from escaping into the host application.
@@ -86,7 +87,8 @@ frame-time guarantee. Public APIs and protocol notifications remain unchanged.
 ## Invariants
 
 - Engine state is instance-scoped.
-- Catalog IDs are unique within an engine and match `createSurface.catalogId`.
+- Catalog IDs are unique within an engine. Supplied surface defaults and 1.0
+  component `@catalogId` values must select a registered catalog.
 - `root` is the reserved entry component for a renderable graph; its absence is
   a pending state.
 - Surface snapshots are immutable and revisioned.
@@ -94,8 +96,8 @@ frame-time guarantee. Public APIs and protocol notifications remain unchanged.
 - A surface update does not notify unrelated surface subscribers.
 - Action context is resolved from the latest data model at dispatch time.
 - Production failures still reach `onError` even when no fallback is visible.
-- No network, model, chat, persistence, timer, or background task is owned by
-  the package.
+- The host owns network, model, chat, and persistence. The 1.0 engine owns
+  function request correlation and timeout timers and retires them on disposal.
 
 ## Dependency Boundary
 
@@ -120,16 +122,18 @@ systems, and application stores belong outside the package.
   JSON Schema document for agent guidance or server validation tooling. Apps
   own delivery and server-side validation; exporting does not negotiate a
   schema over the network.
-- `a2ui-react-native-renderer/testing`: optional real-engine harness with
-  recorded user actions. It supplies no mounting or assertion framework.
+- `a2ui-react-native-renderer/testing`: optional 1.0 real-engine harness with
+  recorded outbound envelopes. `/v0_9/testing` records 0.9 / 0.9.1 actions.
+  Neither supplies a mounting or assertion framework.
 
 The native root does not import either optional entry. Both optional entries
 can load in Node; the app's own catalog module must also be compatible with
 that environment. Native presenters can be attached separately or the app can
 export a schema artifact during a compatible build step.
 
-`example/server` and the Expo WebSocket client demonstrate app-owned transport.
-They are outside the published package and the renderer's dependency graph.
+The [Expo example](../example/expo/README.md) replays local fixtures and streams
+generated UI over AG-UI through an Expo Router endpoint. The application owns
+both message sources.
 
 ## Engine Ownership And Surface Placement
 

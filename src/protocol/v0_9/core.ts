@@ -10,6 +10,7 @@ import {
 import { validateComponentUpdate } from "../../validation/validateGraph.js";
 import { updateDataPointer } from "./bindings.js";
 import { A2UIWireMessageSchema } from "./wireSchemas.js";
+import { validateWireComponentCount } from "../../validation/componentCount.js";
 
 interface CoreSurface {
   readonly snapshot: A2UISurfaceSnapshot;
@@ -21,6 +22,10 @@ export type A2UIProtocolCoreResult =
 
 const EMPTY_COMPONENTS = Object.freeze({});
 const EMPTY_DATA_MODEL = Object.freeze({});
+const COMPONENT_LIST_MESSAGES = {
+  versions: ["v0.9", "v0.9.1"],
+  operations: ["updateComponents"],
+} as const;
 
 export class A2UIProtocolCore {
   private readonly catalogs: ReadonlyMap<string, A2UIRegisteredCatalog>;
@@ -34,12 +39,16 @@ export class A2UIProtocolCore {
   }
 
   apply(input: unknown): A2UIProtocolCoreResult {
+    const error = validateWireComponentCount(
+      input,
+      this.limits.maxComponentsPerSurface,
+      COMPONENT_LIST_MESSAGES,
+    );
+    if (error !== undefined) return { success: false, error };
     const parsed = A2UIWireMessageSchema.safeParse(input);
     if (!parsed.success) {
       const createIssues = parsed.error.issues.flatMap((issue) =>
-        issue.code === "invalid_union"
-          ? (issue.unionErrors[0]?.issues ?? [])
-          : [issue],
+        issue.code === "invalid_union" ? (issue.errors[0] ?? []) : [issue],
       );
       const themeOnly =
         createIssues.length > 0 &&

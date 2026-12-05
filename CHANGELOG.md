@@ -5,6 +5,40 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-03
+
+### Breaking changes
+
+- All protocol entries require Zod ≥4.6.6 <5. Rebuild catalogs with Zod 4;
+  Zod 3 schemas are rejected, including through direct engine construction.
+  See the migration guide for record schemas, defaults, and safe integers.
+- The root and `/v1` exports use A2UI 1.0. Move existing 0.9 and 0.9.1 imports
+  to `a2ui-react-native-renderer/v0_9` and legacy test helpers to `/v0_9/testing`.
+- The default API uses `onRendererMessage`, 1.0 binding syntax and catalogs,
+  optional surface catalog defaults, renderer metadata, and function caller rules.
+  See the migration guide for the wire and API changes.
+
+### Added
+
+- A2UI 1.0 catalog authoring, surface rendering, hooks, metadata, and both function
+  call directions through the public native API.
+- Node-side 1.0 catalog export through `exportA2UIV1CatalogSchema` from
+  `a2ui-react-native-renderer/catalog-schema`.
+- Expo playground with fixture-backed Replay for all three wire versions and
+  Gemini-generated A2UI 1.0 streamed through AG-UI.
+
+### Fixed
+
+- A2UI 1.0 dynamic booleans apply protocol coercion to resolved component values
+  and function arguments.
+- Agent-backed accessibility expressions now request and apply results while
+  keeping controls mounted and ignoring retired replies.
+- Custom 1.0 binding unions and ordinary `checks` properties resolve values and
+  generate typed setters without changing 0.9 / 0.9.1 behavior.
+- Oversized constrained catalog collections reject before parsing elements,
+  using patched Zod 4. Oversized component lists are rejected before wire
+  validation using the existing component limit, including inline 1.0 creation.
+
 ## [1.0.0] - 2026-10-15
 
 ### Breaking changes

@@ -7,7 +7,7 @@ import {
   A2UIChildListSchema,
   DEFAULT_A2UI_RESOURCE_LIMITS,
   defineA2UICatalog,
-} from "../../lib/module/index.js";
+} from "../../lib/module/v0_9.js";
 import { A2UIProtocolCore } from "../../lib/module/protocol/v0_9/core.js";
 
 const catalog = defineA2UICatalog({

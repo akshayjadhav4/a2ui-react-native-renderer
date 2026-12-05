@@ -21,14 +21,14 @@ const catalog = defineA2UICatalog({
 
 const messages = [
   {
-    version: "v0.9",
+    version: "1.0",
     createSurface: {
       surfaceId: "main",
       catalogId: catalog.id,
     },
   },
   {
-    version: "v0.9",
+    version: "1.0",
     updateComponents: {
       surfaceId: "main",
       components: [

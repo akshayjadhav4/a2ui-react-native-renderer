@@ -8,7 +8,7 @@ import {
   type A2UIMessage,
   type A2UIFallbackRenderer,
   type A2UIRendererProps,
-} from "../../src/index.js";
+} from "../../src/v0_9.js";
 
 const catalog = defineA2UICatalog({
   id: "urn:example:a2ui:catalog:v1",

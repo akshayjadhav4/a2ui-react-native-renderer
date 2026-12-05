@@ -14,10 +14,9 @@ import {
   defineA2UIComponent,
   defineA2UIFunction,
   useA2UIEngine,
-  type A2UIMessage,
   type A2UIRendererError,
-  type A2UIUserAction,
-} from "../../src/index.js";
+  type A2UIRendererToAgentMessage,
+} from "a2ui-react-native-renderer";
 
 const Label = defineA2UIComponent({
   schema: z.object({
@@ -70,7 +69,7 @@ const Button = defineA2UIComponent({
 const formatCount = defineA2UIFunction({
   name: "formatCount",
   args: z.object({ count: z.number() }),
-  returns: "string",
+  returnType: "string",
   execute: ({ count }) => `${count} items`,
 });
 
@@ -85,9 +84,7 @@ const agent = {
 };
 const engine = createA2UIEngine({
   catalogs: [catalog],
-  onAction(action) {
-    agent.send({ forwardedProps: { a2ui: { action } } });
-  },
+  onRendererMessage: (message) => sendToAgent(message),
   limits: {
     maxComponentsPerSurface: 250,
     maxComponentDepth: 40,
@@ -96,8 +93,23 @@ const engine = createA2UIEngine({
   },
 });
 
+function sendToAgent(content: unknown): void | Promise<void> {
+  const rendererDataModel = engine.getRendererDataModel(
+    engine.getSnapshot().surfaceIds,
+  );
+  return agent.send({
+    content,
+    metadata: {
+      a2uiRendererCapabilities: engine.getRendererCapabilities(),
+      ...(rendererDataModel
+        ? { a2uiRendererDataModel: rendererDataModel }
+        : {}),
+    },
+  });
+}
+
 const transport = {
-  onA2UIMessage(handler: (message: A2UIMessage) => void): void {
+  onA2UIMessage(handler: (message: unknown) => void): void {
     void handler;
   },
 };
@@ -140,21 +152,27 @@ engine.applyMessages([]);
 engine.dispose();
 
 type MessageSource = {
-  onA2UIMessage(handler: (message: A2UIMessage) => void): () => void;
+  onA2UIMessage(handler: (message: unknown) => void): () => void;
 };
 
 export function LiveTranscript({
   source,
   items,
-  onAction,
+  onRendererMessage,
   onError,
 }: {
   source: MessageSource;
   items: readonly DisplayItem[];
-  onAction: (action: A2UIUserAction) => void | Promise<void>;
+  onRendererMessage: (
+    message: A2UIRendererToAgentMessage,
+  ) => void | Promise<void>;
   onError: (error: A2UIRendererError) => void;
 }) {
-  const liveEngine = useA2UIEngine({ catalogs: [catalog], onAction, onError });
+  const liveEngine = useA2UIEngine({
+    catalogs: [catalog],
+    onRendererMessage,
+    onError,
+  });
   useEffect(
     () =>
       source.onA2UIMessage((message) => {

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/v4";
 
 // The catalog supplies the property schema for each component. The wire
 // envelope only needs to identify the component and retain its raw properties.
@@ -8,7 +8,7 @@ const WireComponentSchema = z
     id: z.string().optional(),
     weight: z.number().optional(),
   })
-  .passthrough();
+  .loose();
 
 export const A2UIWireVersionSchema = z.enum(["v0.9", "v0.9.1"]);
 
@@ -79,10 +79,10 @@ export const A2UIWireActionPayloadSchema = z
     name: z.string(),
     surfaceId: z.string(),
     sourceComponentId: z.string(),
-    timestamp: z.string().datetime({ offset: true }),
-    context: z.record(z.unknown()),
+    timestamp: z.iso.datetime({ offset: true }),
+    context: z.record(z.string(), z.unknown()),
   })
-  .passthrough();
+  .loose();
 
 export const A2UIWireActionEnvelopeSchema = z
   .object({
