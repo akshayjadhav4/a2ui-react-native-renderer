@@ -95,19 +95,30 @@ approval automatically. Reaudit affected sections if the candidate changes.
   These are separate version numbers. `/v1` pins the protocol API explicitly.
 - Existing protocol 0.9 and 0.9.1 apps must move imports to `/v0_9` and test
   helpers to `/v0_9/testing` before upgrading. Review `docs/migration.md`.
+- Every protocol entry requires Zod ≥4.6.6 <5. Verify consumers rebuild catalogs
+  with Zod 4 and do not pass schemas from the `zod/v3` compatibility entry.
 - Confirm the candidate tarball builds in both isolated Expo and bare React
   Native consumers on iOS and Android. `release:check` exercises these paths.
 - Review current dependency advisories separately from renderer bundle contents.
   The library declares peer dependencies; the example and development tools
   still have their own dependency graph and security maintenance requirements.
-  The 2026-12-03 audit has no critical findings after the workspace fixes, but
-  retains 43 high findings across eight package names. In particular, the Zod
-  peer range remains on 3.x while
+  The 2026-12-05 audit has no critical findings after the workspace fixes, but
+  retains 44 high findings across nine package names. The renderer's own Zod
+  peer now requires the fixed 4.x release, but the example's official SDK still
+  resolves `@a2ui/agent → @a2ui/web_core → zod@3.25.76`.
   [GHSA-mrhx-c7xc-m3w5](https://github.com/advisories/GHSA-mrhx-c7xc-m3w5)
-  lists a fix in 4.6.6. Resolve or document a verified mitigation for this parsing
-  resource-exhaustion advisory before publishing; a successful build gate alone
-  does not clear the security review. Track the remaining tooling/example
-  findings with their dependency paths rather than suppressing the audit.
+  lists a fix in 4.6.6. The example now rejects a model reply that exceeds
+  64 KiB of cumulative UTF-8 chunk bytes before feeding the offending chunk to
+  the SDK, aborts the provider, and reports a retryable error. Tests cover
+  oversized invalid arrays, multibyte text, cumulative chunks and retry. This
+  bounds parser input but does not patch the SDK or remove its audit finding;
+  keep the upstream dependency remediation open. Do not override its
+  incompatible dependency or suppress the audit. A successful build gate alone
+  does not clear the security review.
+  Track remaining tooling/example findings with their dependency paths.
+  New audit findings since December 3 include `cross-spawn` through ESLint
+  (GHSA-w3gc-668g-rf8f, high, fixed in 7.1.1) and `glob` through builder-bob
+  (GHSA-c6wh-w8c3-cv3g, moderate, fixed in 14.0.6); review these separately.
 - Repeat the native Replay flows for all three protocols and a live Gemini form
   submission on the candidate. Check VoiceOver/TalkBack behavior and Replay with
   the agent endpoint unavailable. Production JS bundle checks do not exercise

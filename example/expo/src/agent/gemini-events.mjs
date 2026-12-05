@@ -1,5 +1,5 @@
 export class GeminiReplyError extends Error {
-  /** @param {"GEMINI_INCOMPLETE" | "GEMINI_TIMEOUT" | "GEMINI_FAILED"} code */
+  /** @param {"GEMINI_INCOMPLETE" | "GEMINI_TIMEOUT" | "GEMINI_FAILED" | "GEMINI_RESPONSE_TOO_LARGE"} code */
   constructor(code) {
     super(code);
     this.code = code;

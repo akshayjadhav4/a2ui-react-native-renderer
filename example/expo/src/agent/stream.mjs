@@ -15,6 +15,8 @@ export function geminiErrorMessage(code) {
       return "Gemini stopped before finishing this reply. Try a shorter request or tap Retry.";
     case "GEMINI_TIMEOUT":
       return "Gemini took too long to finish. Tap Retry to try again.";
+    case "GEMINI_RESPONSE_TOO_LARGE":
+      return "Gemini’s reply was too large. Try a smaller request or tap Retry.";
     default:
       return "Gemini couldn’t complete this reply.";
   }
